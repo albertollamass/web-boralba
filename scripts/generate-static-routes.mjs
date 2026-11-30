@@ -18,6 +18,7 @@ await loadLocalEnv()
 
 const projectId = process.env.VITE_FIREBASE_PROJECT_ID
 const apiKey = process.env.VITE_FIREBASE_API_KEY
+const syncCatalog = process.env.SITEMAP_SYNC_CATALOG === 'true'
 const shell = await readFile('dist/index.html', 'utf8')
 const normalizePublicRoute = (route) => route === '/' ? '/' : `${route.replace(/\/+$/, '')}/`
 const publicRoutes = new Set([
@@ -101,18 +102,15 @@ for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
   if (route !== '/') publicRoutes.add(normalizePublicRoute(route))
 }
 
-try {
-  for (const route of await publicCategoryRoutes()) publicRoutes.add(normalizePublicRoute(route))
-} catch (error) {
-  console.warn(`Rutas estáticas: no se pudieron consultar categorías (${error.message}).`)
-}
-
 let products = []
 let categories = []
-try {
-  ;[products, categories] = await Promise.all([publicEntities('products'), publicEntities('categories')])
-} catch (error) {
-  console.warn(`Metadatos estáticos: no se pudieron consultar entidades (${error.message}).`)
+if (syncCatalog) {
+  try {
+    for (const route of await publicCategoryRoutes()) publicRoutes.add(normalizePublicRoute(route))
+    ;[products, categories] = await Promise.all([publicEntities('products'), publicEntities('categories')])
+  } catch (error) {
+    console.warn(`Metadatos estáticos: no se pudieron consultar entidades (${error.message}).`)
+  }
 }
 
 const escapeHtml = (value) => String(value ?? '')
@@ -126,7 +124,10 @@ const routeMetadata = (route) => {
   const productMatch = route.match(/^\/producto\/([^/]+)/)
   if (productMatch) {
     const product = products.find((item) => item.id === decodeURIComponent(productMatch[1]))
-    if (!product) return null
+    if (!product) {
+      const label = humanize(route.split('/').filter(Boolean).at(-1) || productMatch[1])
+      return { title: `${label} — Producto LED`, description: `Ficha técnica de ${label}: especificaciones, aplicaciones y soluciones profesionales de iluminación LED Boralba.`, noindex: false }
+    }
     const seo = product.seo || {}
     return {
       title: seo.title || `${product.name || 'Producto'}${product.ref ? ` ${product.ref}` : ''} — Producto LED`,
@@ -137,7 +138,10 @@ const routeMetadata = (route) => {
   const categoryMatch = route.match(/^\/categoria\/([^/]+)/)
   if (categoryMatch) {
     const category = categories.find((item) => item.slug === decodeURIComponent(categoryMatch[1]))
-    if (!category) return null
+    if (!category) {
+      const label = humanize(decodeURIComponent(categoryMatch[1]))
+      return { title: `${label} — Iluminación LED`, description: `Soluciones profesionales de iluminación LED para ${label} en Boralba Lighting.`, noindex: false }
+    }
     const seo = category.seo || {}
     return {
       title: seo.title || `${category.name || 'Categoría'} — Iluminación LED`,
@@ -221,7 +225,10 @@ function renderStaticContent(route) {
   const productMatch = normalizedRoute.match(/^\/producto\/([^/]+)/)
   if (productMatch) {
     const product = products.find((item) => item.id === decodeURIComponent(productMatch[1]))
-    if (!product) return ''
+    if (!product) {
+      const label = humanize(normalizedRoute.split('/').filter(Boolean).at(-1) || productMatch[1])
+      return `<main><h1>${escapeHtml(label)}</h1><p>Consulta las especificaciones, aplicaciones y documentación técnica de este producto LED profesional de Boralba Lighting.</p><p><a href="/productos/">Volver al catálogo de productos LED</a></p></main>`
+    }
     const description = product.description || product.seo?.description || `Ficha técnica de ${product.name || 'producto'} con especificaciones y soluciones profesionales de iluminación LED.`
     return `<main><h1>${escapeHtml(product.name || 'Producto LED')}</h1><p>${escapeHtml(description)}</p>${product.ref ? `<p>Referencia: ${escapeHtml(product.ref)}</p>` : ''}<p>Consulta las especificaciones, aplicaciones y documentación técnica de este producto Boralba Lighting.</p><p><a href="/productos/">Volver al catálogo de productos LED</a></p></main>`
   }
@@ -229,7 +236,10 @@ function renderStaticContent(route) {
   const categoryMatch = normalizedRoute.match(/^\/categoria\/([^/]+)/)
   if (categoryMatch) {
     const category = categories.find((item) => item.slug === decodeURIComponent(categoryMatch[1]))
-    if (!category) return ''
+    if (!category) {
+      const label = humanize(decodeURIComponent(categoryMatch[1]))
+      return `<main><h1>${escapeHtml(label)}</h1><p>Soluciones profesionales de iluminación LED para ${escapeHtml(label)}.</p><p><a href="/productos/">Ver todo el catálogo LED</a></p></main>`
+    }
     const categoryProducts = products.filter((product) => [product.category, ...(product.categories || [])].includes(category.slug)).slice(0, 30)
     const productLinks = categoryProducts.map((product) => `<li><a href="${productPath(product)}">${escapeHtml(product.name || product.id)}</a></li>`).join('')
     return `<main><h1>${escapeHtml(category.name || 'Categoría de iluminación LED')}</h1>${category.tagline ? `<p>${escapeHtml(category.tagline)}</p>` : ''}${category.description ? `<p>${escapeHtml(category.description)}</p>` : ''}<h2>Productos de ${escapeHtml(category.name || 'esta categoría')}</h2>${productLinks ? `<ul>${productLinks}</ul>` : '<p>Consulta las soluciones LED disponibles en esta categoría.</p>'}<p><a href="/productos/">Ver todo el catálogo LED</a></p></main>`

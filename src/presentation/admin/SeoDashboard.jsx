@@ -200,15 +200,16 @@ export default function SeoDashboard({ target = null }) {
       setError(`No se pudieron recuperar los resultados de Firebase: ${loadError.code || loadError.message}`)
       setPersistedReady(true)
     })
-    seoInspectionRepository.listHistory().then((history) => {
+     seoInspectionRepository.listHistory().then((history) => {
       const validHistory = history.filter((item) => catalogUrls.includes(item.url))
       setCatalogHistory(validHistory)
       setCatalogLastChecked((current) => [...validHistory.map((item) => item.checkedAt), current].filter(Boolean).sort().at(-1) || null)
-    }).catch((historyError) => {
+     }).catch((historyError) => {
       setPersistenceStatus('error')
       setError(`No se pudo recuperar el historial de Firebase: ${historyError.code || historyError.message}`)
-    })
-  }, [catalogUrls, user?.uid])
+     })
+     seoDraftRepository.list().then(setDrafts).catch(() => setDrafts([]))
+   }, [catalogUrls, user?.uid])
 
   const catalogSummary = useMemo(() => {
     const values = catalogUrls.map((url) => productInspections[url]).filter(Boolean)
@@ -285,10 +286,6 @@ export default function SeoDashboard({ target = null }) {
     .filter((row) => Number(row.impressions || 0) >= 20 && Number(row.position || 0) >= 4 && Number(row.position || 0) <= 20 && Number(row.ctr || 0) < 0.05)
     .sort((a, b) => Number(b.impressions || 0) - Number(a.impressions || 0))
     .slice(0, 20), [report])
-
-  useEffect(() => {
-    seoDraftRepository.list().then(setDrafts).catch(() => setDrafts([]))
-  }, [])
 
   const exportCsv = () => {
     const headers = ['Palabra clave', 'Clics', 'Impresiones', 'CTR', 'Posición media', 'Variación', 'URL']

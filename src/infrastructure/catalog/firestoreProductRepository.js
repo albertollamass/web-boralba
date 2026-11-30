@@ -1,6 +1,6 @@
 import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
 import { db, isFirebaseConfigured, COLLECTIONS } from '../firebase/client.js'
-import { readCache, writeCache } from '../cache/indexedDbCache.js'
+import { readCache, readCacheEntry, writeCache } from '../cache/indexedDbCache.js'
 
 // Adaptador Firestore del puerto ProductRepository.
 // Incluye la caché local (TTL): las visitas repetidas cuestan 0 lecturas.
@@ -9,6 +9,22 @@ import { readCache, writeCache } from '../cache/indexedDbCache.js'
 const CACHE_KEY = 'products'
 const CACHE_TTL_MS = 30 * 60 * 1000 // 30 min
 let productsRequest = null
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function fetchProducts() {
+  let lastError
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const snap = await getDocs(collection(db, COLLECTIONS.PRODUCTS))
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    } catch (error) {
+      lastError = error
+      if (attempt < 2) await wait(500 * 2 ** attempt)
+    }
+  }
+  throw lastError
+}
 
 function sortByRecent(products) {
   // Orden: los más recientes primero (por updatedAt/createdAt si existen).
@@ -25,7 +41,7 @@ function sortByRecent(products) {
 async function writeThrough(id, present) {
   const cached = await readCache(CACHE_KEY, Infinity)
   if (!cached) return
-  writeCache(
+  await writeCache(
     CACHE_KEY,
     present
       ? cached.some((p) => p.id === id)
@@ -42,12 +58,16 @@ export const firestoreProductRepository = {
     const cached = await readCache(CACHE_KEY, CACHE_TTL_MS)
     if (cached) return { items: cached, source: 'cache' }
     if (productsRequest) return productsRequest
-    productsRequest = getDocs(collection(db, COLLECTIONS.PRODUCTS))
-      .then(async (snap) => {
-        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    productsRequest = fetchProducts()
+      .then(async (items) => {
         sortByRecent(items)
         await writeCache(CACHE_KEY, items)
         return { items, source: 'cloud' }
+      })
+      .catch(async (error) => {
+        const stale = await readCacheEntry(CACHE_KEY)
+        if (stale?.items) return { items: stale.items, source: 'stale-cache', error }
+        throw error
       })
       .finally(() => { productsRequest = null })
     return productsRequest
@@ -62,19 +82,19 @@ export const firestoreProductRepository = {
       { ...fields, updatedAt: serverTimestamp() },
       { merge: true },
     )
-    writeThrough(id, product)
+    await writeThrough(id, product)
   },
 
   async deleteProduct(id) {
     if (!db) return
     await deleteDoc(doc(db, COLLECTIONS.PRODUCTS, id))
-    writeThrough(id, null)
+    await writeThrough(id, null)
   },
 
   async clearProducts() {
     if (!db) return
     const snap = await getDocs(collection(db, COLLECTIONS.PRODUCTS))
     await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
-    writeCache(CACHE_KEY, [])
+    await writeCache(CACHE_KEY, [])
   },
 }

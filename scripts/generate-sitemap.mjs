@@ -18,6 +18,7 @@ const siteUrl = (process.env.SITE_URL || 'https://boralba.es').replace(/\/$/, ''
 const projectId = process.env.VITE_FIREBASE_PROJECT_ID
 const apiKey = process.env.VITE_FIREBASE_API_KEY
 const previousSitemap = await readFile('public/sitemap.xml', 'utf8').catch(() => '')
+const syncCatalog = process.env.SITEMAP_SYNC_CATALOG === 'true'
 
 const staticRoutes = [
   '/',
@@ -128,25 +129,45 @@ let categoryRoutes = []
 let productRecords = []
 let categoryRecords = []
 try {
-  productRecords = await publicProductIds()
-  categoryRecords = await publicCategories()
-  const previousProductRoutes = [...previousSitemap.matchAll(/<loc>([^<]*\/producto\/[^<]+)<\/loc>/g)]
-  if (productRecords.length === 0 && previousProductRoutes.length > 0) {
-    throw new Error('Firestore devolvió un catálogo de productos vacío')
+  const previousRoutes = [...previousSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((match) => new URL(match[1]).pathname.replace(/\/+$/, '') || '/')
+  if (syncCatalog) {
+    productRecords = await publicProductIds()
+    categoryRecords = await publicCategories()
+    const previousProductRoutes = previousRoutes.filter((route) => route.startsWith('/producto/'))
+    const previousCategoryRoutes = previousRoutes.filter((route) => route.startsWith('/categoria/'))
+    if (productRecords.length === 0 && previousProductRoutes.length > 0) {
+      throw new Error('Firestore devolvió un catálogo de productos vacío')
+    }
+    if (categoryRecords.length === 0 && previousCategoryRoutes.length > 0) {
+      throw new Error('Firestore devolvió un catálogo de categorías vacío')
+    }
+    productRoutes = productRecords.map(({ id, slug }) => `/producto/${encodeURIComponent(id)}${slug ? `/${encodeURIComponent(slug)}` : ''}`)
+    categoryRoutes = categoryRecords.map(({ slug }) => `/categoria/${encodeURIComponent(slug)}`)
+    const previousSet = new Set(previousProductRoutes)
+    const currentSet = new Set(productRoutes)
+    const added = productRoutes.filter((route) => !previousSet.has(route)).length
+    const retired = [...previousSet].filter((route) => !currentSet.has(route)).length
+    console.log(`Sitemap catálogo: ${added} productos nuevos, ${retired} retirados.`)
+  } else {
+    // Los pushes normales no necesitan leer todo Firestore. Se conserva la
+    // última copia publicada y la sincronización se hace en ejecuciones explícitas.
+    productRoutes = previousRoutes.filter((route) => route.startsWith('/producto/'))
+    categoryRoutes = previousRoutes.filter((route) => route.startsWith('/categoria/'))
+    console.log(`Sitemap catálogo: se reutiliza la copia publicada (${productRoutes.length} productos, ${categoryRoutes.length} categorías).`)
   }
-  productRoutes = productRecords.map(({ id, slug }) => `/producto/${encodeURIComponent(id)}${slug ? `/${encodeURIComponent(slug)}` : ''}`)
-  categoryRoutes = categoryRecords.map(({ slug }) => `/categoria/${encodeURIComponent(slug)}`)
-  const previousSet = new Set(previousProductRoutes.map((match) => new URL(match[1]).pathname.replace(/\/+$/, '')))
-  const currentSet = new Set(productRoutes)
-  const added = productRoutes.filter((route) => !previousSet.has(route)).length
-  const retired = [...previousSet].filter((route) => !currentSet.has(route)).length
-  console.log(`Sitemap catálogo: ${added} productos nuevos, ${retired} retirados.`)
 } catch (error) {
   // No publicar una copia posiblemente obsoleta: un 429 no debe convertir el
   // sitemap en un catálogo incompleto sin que el build lo deje claro.
   console.error(`Sitemap: no se pudo consultar Firestore (${error.message}). Se cancela la generación.`)
-  process.exitCode = 1
-  throw error
+  if (!syncCatalog) {
+    console.warn('Sitemap: se mantiene la copia publicada pese al error temporal.')
+    productRoutes = [...previousSitemap.matchAll(/<loc>[^<]*\/producto\/[^<]+<\/loc>/g)].map((match) => new URL(match[0].match(/<loc>([^<]+)/)[1]).pathname.replace(/\/+$/, ''))
+    categoryRoutes = [...previousSitemap.matchAll(/<loc>[^<]*\/categoria\/[^<]+<\/loc>/g)].map((match) => new URL(match[0].match(/<loc>([^<]+)/)[1]).pathname.replace(/\/+$/, ''))
+  } else {
+    process.exitCode = 1
+    throw error
+  }
 }
 
 const routes = [...staticRoutes.map((route) => ({ route })), ...categoryRoutes.map((route) => ({ route })), ...productRoutes.map((route) => ({ route }))]

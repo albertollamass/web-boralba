@@ -36,6 +36,24 @@ export async function readCache(key, ttlMs) {
   }
 }
 
+// Permite servir la última copia conocida cuando Firebase está temporalmente
+// indisponible. La frescura sigue siendo responsabilidad del repositorio.
+export async function readCacheEntry(key) {
+  try {
+    const db = await openDb()
+    const value = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly')
+      const req = tx.objectStore(STORE).get(key)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    db.close()
+    return value?.items ? value : null
+  } catch {
+    return null
+  }
+}
+
 export async function writeCache(key, items) {
   try {
     const db = await openDb()

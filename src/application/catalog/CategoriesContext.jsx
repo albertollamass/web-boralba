@@ -29,8 +29,8 @@ export function CategoriesProvider({ children, repository, telemetry }) {
         const { items, source } = await repository.listCategories()
         if (cancelled) return
         setCategories(items)
-        setSyncStatus(source === 'cache' ? 'cache' : 'cloud')
-        if (source !== 'cache') telemetry?.trackReads('categories', items.length)
+        setSyncStatus(source === 'cache' || source === 'stale-cache' ? 'cache' : 'cloud')
+        if (source === 'cloud') telemetry?.trackReads('categories', items.length)
       } catch (error) {
         if (cancelled) return
         logError('categories/fetch', error)

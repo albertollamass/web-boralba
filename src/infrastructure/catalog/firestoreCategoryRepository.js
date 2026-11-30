@@ -1,6 +1,6 @@
 import { collection, deleteDoc, doc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
 import { db, isFirebaseConfigured, COLLECTIONS } from '../firebase/client.js'
-import { readCache, writeCache } from '../cache/indexedDbCache.js'
+import { readCache, readCacheEntry, writeCache } from '../cache/indexedDbCache.js'
 
 // Adaptador Firestore del puerto CategoryRepository (id del documento = slug).
 // Incluye la caché local (TTL) y reintentos de lectura. Sin configuración
@@ -29,7 +29,7 @@ async function fetchRemoteCategories() {
 async function writeThrough(slug, present) {
   const cached = await readCache(CACHE_KEY, Infinity)
   if (!cached) return
-  writeCache(
+  await writeCache(
     CACHE_KEY,
     present
       ? cached.some((c) => c.slug === slug)
@@ -51,6 +51,11 @@ export const firestoreCategoryRepository = {
         await writeCache(CACHE_KEY, items)
         return { items, source: 'cloud' }
       })
+      .catch(async (error) => {
+        const stale = await readCacheEntry(CACHE_KEY)
+        if (stale?.items) return { items: stale.items, source: 'stale-cache', error }
+        throw error
+      })
       .finally(() => { categoriesRequest = null })
     return categoriesRequest
   },
@@ -63,12 +68,12 @@ export const firestoreCategoryRepository = {
       { ...fields, slug, updatedAt: serverTimestamp() },
       { merge: true },
     )
-    writeThrough(slug, category)
+    await writeThrough(slug, category)
   },
 
   async deleteCategory(slug) {
     if (!db) return
     await deleteDoc(doc(db, COLLECTIONS.CATEGORIES, slug))
-    writeThrough(slug, null)
+    await writeThrough(slug, null)
   },
 }

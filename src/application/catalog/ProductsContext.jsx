@@ -29,8 +29,8 @@ export function ProductsProvider({ children, repository, telemetry }) {
         const { items, source } = await repository.listProducts()
         if (cancelled) return
         setProducts(items)
-        setSyncStatus(source === 'cache' ? 'cache' : 'cloud')
-        if (source !== 'cache') telemetry?.trackReads('products', items.length)
+        setSyncStatus(source === 'cache' || source === 'stale-cache' ? 'cache' : 'cloud')
+        if (source === 'cloud') telemetry?.trackReads('products', items.length)
       } catch (error) {
         if (cancelled) return
         logError('products/fetch', error)
