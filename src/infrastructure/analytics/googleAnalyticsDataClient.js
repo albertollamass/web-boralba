@@ -65,6 +65,8 @@ const metric = (name) => ({ name })
 const dimension = (name) => ({ name })
 const value = (row, index) => row?.metricValues?.[index]?.value == null ? 0 : Number(row.metricValues[index].value)
 const text = (row, index) => row?.dimensionValues?.[index]?.value || '(sin datos)'
+const invalidText = new Set(['', 'not set', 'unknown', 'undefined', 'null', 'sin datos', '(not set)', '(unknown)', '(undefined)', '(null)', '(sin datos)'])
+const meaningfulText = (value) => typeof value === 'string' && !invalidText.has(value.trim().toLowerCase())
 
 async function checkCompatibility({ dimensions, metrics }) {
   const requestedDimensions = new Set(dimensions)
@@ -109,7 +111,7 @@ const reports = [
   // Se mantiene separada para no interpretar una visita a /categoria/* como una
   // visualización de los artículos que pertenecen a esa categoría.
   ['categoryPages', { metrics: ['screenPageViews'], dimensions: ['pagePathPlusQueryString'], limit: 25, dimensionFilter: categoryPageFilter }],
-  ['searches', { metrics: ['eventCount'], dimensions: ['searchTerm'], limit: 25 }],
+  ['searches', { metrics: ['eventCount'], dimensions: ['searchTerm'], limit: 25, dimensionFilter: { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'search' } } } }],
   ['sources', { metrics: ['activeUsers', 'sessions'], dimensions: ['sessionDefaultChannelGroup'], limit: 15 }],
   ['geography', { metrics: ['activeUsers', 'sessions'], dimensions: ['country', 'city'], limit: 25 }],
   ['devices', { metrics: ['activeUsers', 'sessions'], dimensions: ['deviceCategory'], limit: 10 }],
@@ -163,7 +165,7 @@ export async function fetchAnalyticsReport(range) {
     products: current.products.rows.map((row) => ({ id: row.dimensions[0], name: row.dimensions[1], views: row.metrics[0] })),
     categories: current.categories.rows.map((row) => ({ name: row.dimensions[0], views: row.metrics[0] })),
     categoryPages: current.categoryPages.rows.map((row) => ({ page: row.dimensions[0], views: row.metrics[0] })),
-    searches: current.searches.rows.map((row) => ({ term: row.dimensions[0], searches: row.metrics[0] })),
+    searches: current.searches.rows.filter((row) => meaningfulText(row.dimensions[0]) && row.metrics[0] > 0).map((row) => ({ term: row.dimensions[0], searches: row.metrics[0] })),
     sources: current.sources.rows.map((row) => ({ name: row.dimensions[0], users: row.metrics[0], sessions: row.metrics[1] })),
     geography: current.geography.rows.map((row) => ({ country: row.dimensions[0], city: row.dimensions[1], users: row.metrics[0], sessions: row.metrics[1] })),
     devices: current.devices.rows.map((row) => ({ name: row.dimensions[0], users: row.metrics[0], sessions: row.metrics[1] })),
@@ -171,5 +173,6 @@ export async function fetchAnalyticsReport(range) {
     funnel: { addToQuote: eventMap.add_to_quote, started: eventMap.quote_request_start, sent: eventMap.quote_request_success, contactSent: eventMap.contact_form_success, removed: eventMap.remove_from_quote },
     events: eventMap,
     keyEvents: keyEventMap,
+    range,
   } }
 }

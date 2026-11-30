@@ -23,13 +23,14 @@ export default function OptimizationDashboard() {
   const { products, updateProduct } = useProducts()
   const { getCategoryPathLabel } = useCategories()
   const { user } = useAuth()
+  const recommendationId = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('recomendacion') || ''
   const [analytics, setAnalytics] = useState(null)
   const [searchConsole, setSearchConsole] = useState(null)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [history, setHistory] = useState([])
   const [showHistory, setShowHistory] = useState(false)
-  const [form, setForm] = useState({ title: '', target: '', action: '', notes: '', metricType: 'analytics.sessions' })
+  const [form, setForm] = useState(() => recommendationId ? { title: 'Revisar recomendación de Analítica', target: recommendationId, action: '', notes: 'Abrir la señal de Analítica, comprobar los datos y registrar el resultado antes de aplicar cambios.', metricType: 'analytics.sessions' } : { title: '', target: '', action: '', notes: '', metricType: 'analytics.sessions' })
   const [proposalTarget, setProposalTarget] = useState(null)
   const [taskStates, setTaskStates] = useState({})
 
@@ -67,6 +68,7 @@ export default function OptimizationDashboard() {
   return <section className="optimization-dashboard">
     <header className="optimization-heading"><div><span className="admin-kicker">Mejora continua · datos reales</span><h2>Asistente de mejora web</h2><p className="muted">Detecta qué merece atención y decide tú qué cambios aplicar. Esta sección nunca modifica el sitio por sí sola.</p></div><div className="optimization-actions"><button className="btn btn-primary btn-sm" onClick={connectAll} disabled={loading}>{loading ? 'Consultando…' : 'Actualizar datos'}</button><button className="btn btn-outline btn-sm" onClick={() => setShowHistory((value) => !value)}>{showHistory ? 'Ocultar historial' : 'Ver historial'}</button></div></header>
     <SourceStatus analytics={analytics} searchConsole={searchConsole} />
+    {recommendationId && <section className="optimization-explainer"><strong>Solución asistida para una recomendación de Analítica</strong><span>Has llegado desde «{recommendationId}». Revisa la evidencia, prepara una acción concreta y guárdala en el historial. Las propuestas de contenido siguen pudiéndose editar, aprobar y publicar desde este asistente; las incidencias de medición incluyen instrucciones para OpenCode.</span></section>}
     {message && <p className="optimization-message" role="status">{message}</p>}
     <section className="optimization-explainer"><strong>Cómo se decide una recomendación</strong><span>Solo se muestra cuando hay una señal medible y suficiente. «Confirmado» significa que la comprobación lo demuestra; «Revisar» indica una posible causa que necesita comprobarse antes de actuar. El asistente usa reglas y datos del sitio; no necesita una cuenta de inteligencia artificial ni expone claves privadas.</span></section>
     <section className="optimization-list"><div className="optimization-section-heading"><h3>Problemas y oportunidades detectadas</h3><span>{recommendations.length} resultado{recommendations.length === 1 ? '' : 's'}</span></div>{recommendations.length ? recommendations.map((item) => <RecommendationCard key={item.id} item={item} onRegister={() => setForm({ title: item.title, target: item.target, action: item.action, notes: '', metricType: item.metricType })} onAssist={() => item.product && setProposalTarget(item.product)} />) : <p className="optimization-empty">No hay recomendaciones suficientemente justificadas con las fuentes conectadas.</p>}</section>

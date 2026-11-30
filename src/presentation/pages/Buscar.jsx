@@ -12,7 +12,10 @@ export default function Buscar({ analytics }) {
   const [query, setQuery] = useState(searchParams.get('q') || '')
 
   const results = useMemo(() => searchProducts(products, query), [products, query])
-  const trackSearch = (value, count) => analytics?.track('search', { search_term: value.trim().slice(0, 80), results_count: count })
+  const trackSearch = (value, count) => {
+    const term = value.trim().slice(0, 80)
+    if (term.length > 1) analytics?.track('search', { search_term: term, results_count: count })
+  }
   const hasQuery = query.trim().length > 0
 
   return (
@@ -55,7 +58,8 @@ export default function Buscar({ analytics }) {
           <input
             type="text"
             value={query}
-              onChange={(e) => { const value = e.target.value; setQuery(value); setSearchParams(value ? { q: value } : {}); if (value.trim().length > 1) trackSearch(value, searchProducts(products, value).length) }}
+              onChange={(e) => { const value = e.target.value; setQuery(value); setSearchParams(value ? { q: value } : {}) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') trackSearch(e.currentTarget.value, searchProducts(products, e.currentTarget.value).length) }}
             placeholder="Introduce descripción, código o potencia (ej: 50W, DL-15W, panel led…)"
             autoFocus
           />

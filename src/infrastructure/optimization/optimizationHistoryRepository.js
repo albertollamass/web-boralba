@@ -18,4 +18,7 @@ export const optimizationHistoryRepository = {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     return next[0]
   },
+  async saveRecommendation(recommendation) {
+    return this.save({ ...recommendation, kind: 'analytics-recommendation', status: recommendation.status || 'open', createdAt: recommendation.createdAt || new Date().toISOString() })
+  },
 }

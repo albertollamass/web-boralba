@@ -95,6 +95,22 @@
 .optimization-code summary { cursor: pointer; font-weight: 700; }
 .optimization-code pre { max-width: 100%; overflow: auto; padding: 10px; background: #f4f5f3; white-space: pre-wrap; font-size: .76rem; line-height: 1.45; }
 @media (max-width: 680px) { .optimization-form form { grid-template-columns: 1fr; } .optimization-form label:last-of-type { grid-column: auto; } }
+.analytics-advisor-heading { display: flex; justify-content: space-between; gap: 16px; align-items: start; flex-wrap: wrap; }
+.analytics-advisor-heading > span { color: var(--color-text-muted); font-size: .78rem; }
+.analytics-recommendation-grid { display: grid; gap: 12px; margin-top: 14px; }
+.analytics-recommendation-card { display: grid; gap: 8px; padding: 15px; border: 1px solid var(--color-surface-2); background: #fff; border-left: 4px solid #b7791f; }
+.analytics-recommendation-card--medium { border-left-color: #b7791f; }
+.analytics-recommendation-card--low { border-left-color: #287a4d; }
+.analytics-recommendation-card header, .analytics-recommendation-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.analytics-recommendation-card header { color: var(--color-text-muted); font-size: .74rem; font-weight: 700; }
+.analytics-recommendation-badge--high { color: #287a4d; }
+.analytics-recommendation-badge--medium { color: #b7791f; }
+.analytics-recommendation-badge--needs-review { color: #a33; }
+.analytics-recommendation-card h4 { margin: 0; color: var(--color-primary); font-size: 1rem; }
+.analytics-recommendation-card p { margin: 0; color: var(--color-text-muted); font-size: .84rem; line-height: 1.48; }
+.analytics-recommendation-card details { color: var(--color-text-muted); font-size: .8rem; }
+.analytics-recommendation-card summary { cursor: pointer; font-weight: 700; }
+.analytics-recommendation-card pre { overflow: auto; margin: 8px 0 0; padding: 10px; background: #f4f5f3; white-space: pre-wrap; font-size: .75rem; line-height: 1.45; }
 .optimization-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 18px; background: rgb(20 30 24 / 45%); }
 .optimization-proposal { width: min(920px, 100%); max-height: min(90vh, 900px); overflow: auto; display: grid; gap: 14px; padding: 20px; background: #fff; box-shadow: 0 18px 60px rgb(0 0 0 / 18%); }
 .optimization-proposal header { display: flex; justify-content: space-between; align-items: start; gap: 18px; }
