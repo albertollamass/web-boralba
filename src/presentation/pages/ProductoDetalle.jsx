@@ -177,11 +177,16 @@ export default function ProductoDetalle({ analytics }) {
   const [selectedVariant, setSelectedVariant] = useState(null)
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
+  const productId = product?.id
+  const productName = product?.name
+  const productCategory = product?.category
+  const productReference = product?.ref
 
   useEffect(() => {
-    if (!hydrated || !product) return
-    analytics?.track('view_item', { item_id: product.id, item_name: product.name, item_reference: product.ref || undefined, item_category: product.category || undefined, items: [{ item_id: product.id, item_name: product.name, item_category: product.category || undefined }] })
-  }, [analytics, hydrated, product])
+    if (!hydrated || !productId) return
+    const item = { item_id: productId, item_name: productName, item_category: productCategory || undefined }
+    analytics?.track('view_item', { ...item, item_reference: productReference || undefined, items: [item] })
+  }, [analytics, hydrated, productId, productName, productCategory, productReference])
 
   const closeLightbox = () => setZoomImage(null)
   const openLightbox = (image, event) => {

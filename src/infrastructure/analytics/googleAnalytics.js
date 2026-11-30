@@ -22,7 +22,8 @@ export function createGoogleAnalytics() {
   const track = async (name, params = {}) => {
     if (!consentGranted()) return false
     const eventKey = `${name}:${JSON.stringify(params)}`
-    if (lastEvents.get(eventKey) && Date.now() - lastEvents.get(eventKey) < 1000) return false
+    const previousEventAt = lastEvents.get(eventKey)
+    if (previousEventAt && Date.now() - previousEventAt < 10000) return false
     lastEvents.set(eventKey, Date.now())
     await initialize()
     if (!analytics || !consentGranted()) return false

@@ -89,7 +89,7 @@ async function checkCompatibility({ dimensions, metrics }) {
 async function report({ startDate, endDate, dimensions, metrics, limit = 100, dimensionFilter }) {
   try {
     await checkCompatibility({ dimensions, metrics })
-    const data = await request('runReport', { dateRanges: [{ startDate, endDate }], dimensions: dimensions.map(dimension), metrics: metrics.map(metric), limit: String(limit), keepEmptyRows: true, ...(dimensionFilter ? { dimensionFilter } : {}) })
+    const data = await request('runReport', { dateRanges: [{ startDate, endDate }], dimensions: dimensions.map(dimension), metrics: metrics.map(metric), limit: String(limit), ...(dimensionFilter ? { dimensionFilter } : {}) })
     const rows = (data.rows || []).map((row) => ({ dimensions: dimensions.map((_, index) => text(row, index)), metrics: metrics.map((_, index) => value(row, index)) }))
     return { rows, state: rows.length ? 'ready' : 'empty', error: null }
   } catch (error) {
@@ -98,13 +98,17 @@ async function report({ startDate, endDate, dimensions, metrics, limit = 100, di
 }
 
 const viewItemFilter = { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'view_item' } } }
+const categoryPageFilter = { filter: { fieldName: 'pagePathPlusQueryString', stringFilter: { matchType: 'BEGINS_WITH', value: '/categoria/' } } }
 const reports = [
   ['totals', { metrics: ['activeUsers', 'newUsers', 'sessions', 'averageSessionDuration', 'screenPageViews', 'eventCount'], dimensions: [], limit: 1 }],
   ['timeline', { metrics: ['activeUsers', 'sessions'], dimensions: ['date'], limit: 1000 }],
-  // Las métricas de artículos son las compatibles con dimensiones de artículo.
-  // eventCount provoca errores de compatibilidad en estas dos consultas.
-  ['products', { metrics: ['itemViews'], dimensions: ['itemId', 'itemName'], limit: 25, dimensionFilter: viewItemFilter }],
-  ['categories', { metrics: ['itemViews'], dimensions: ['itemCategory'], limit: 25, dimensionFilter: viewItemFilter }],
+  // itemsViewed es la métrica de artículos compatible con itemId, itemName e itemCategory.
+  // El filtro limita el resultado a visualizaciones de producto, no a páginas de categoría.
+  ['products', { metrics: ['itemsViewed'], dimensions: ['itemId', 'itemName'], limit: 25, dimensionFilter: viewItemFilter }],
+  ['categories', { metrics: ['itemsViewed'], dimensions: ['itemCategory'], limit: 25, dimensionFilter: viewItemFilter }],
+  // Se mantiene separada para no interpretar una visita a /categoria/* como una
+  // visualización de los artículos que pertenecen a esa categoría.
+  ['categoryPages', { metrics: ['screenPageViews'], dimensions: ['pagePathPlusQueryString'], limit: 25, dimensionFilter: categoryPageFilter }],
   ['searches', { metrics: ['eventCount'], dimensions: ['searchTerm'], limit: 25 }],
   ['sources', { metrics: ['activeUsers', 'sessions'], dimensions: ['sessionDefaultChannelGroup'], limit: 15 }],
   ['geography', { metrics: ['activeUsers', 'sessions'], dimensions: ['country', 'city'], limit: 25 }],
@@ -158,6 +162,7 @@ export async function fetchAnalyticsReport(range) {
     timeline: current.timeline.rows.map((row) => ({ date: row.dimensions[0], activeUsers: row.metrics[0], sessions: row.metrics[1] })),
     products: current.products.rows.map((row) => ({ id: row.dimensions[0], name: row.dimensions[1], views: row.metrics[0] })),
     categories: current.categories.rows.map((row) => ({ name: row.dimensions[0], views: row.metrics[0] })),
+    categoryPages: current.categoryPages.rows.map((row) => ({ page: row.dimensions[0], views: row.metrics[0] })),
     searches: current.searches.rows.map((row) => ({ term: row.dimensions[0], searches: row.metrics[0] })),
     sources: current.sources.rows.map((row) => ({ name: row.dimensions[0], users: row.metrics[0], sessions: row.metrics[1] })),
     geography: current.geography.rows.map((row) => ({ country: row.dimensions[0], city: row.dimensions[1], users: row.metrics[0], sessions: row.metrics[1] })),
