@@ -1,5 +1,7 @@
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID
-const PROPERTY_ID = import.meta.env.VITE_GA_PROPERTY_ID || '565830142'
+const PROPERTY_ID = import.meta.env.VITE_GA_PROPERTY_ID || '556073181'
+const ACCOUNT_ID = import.meta.env.VITE_GA_ACCOUNT_ID || '245533832'
+const STREAM_ID = import.meta.env.VITE_GA_STREAM_ID || '15848949518'
 const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly'
 const GIS_URL = 'https://accounts.google.com/gsi/client'
 const API_ROOT = `https://analyticsdata.googleapis.com/v1beta/properties/${PROPERTY_ID}`
@@ -9,7 +11,7 @@ let accessToken = null
 let tokenExpiresAt = 0
 let resumeBlocked = false
 
-export const analyticsDataConfig = { clientId: CLIENT_ID, propertyId: PROPERTY_ID, isConfigured: Boolean(CLIENT_ID && PROPERTY_ID) }
+export const analyticsDataConfig = { clientId: CLIENT_ID, accountId: ACCOUNT_ID, propertyId: PROPERTY_ID, streamId: STREAM_ID, measurementId: import.meta.env.VITE_GA_MEASUREMENT_ID, isConfigured: Boolean(CLIENT_ID && PROPERTY_ID) }
 
 function loadGIS() {
   if (window.google?.accounts?.oauth2) return Promise.resolve(window.google)
@@ -97,7 +99,7 @@ async function report({ startDate, endDate, dimensions, metrics, limit = 100, di
 
 const viewItemFilter = { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'view_item' } } }
 const reports = [
-  ['totals', { metrics: ['activeUsers', 'newUsers', 'sessions', 'averageSessionDuration', 'screenPageViews', 'eventCount'], dimensions: ['date'], limit: 1000 }],
+  ['totals', { metrics: ['activeUsers', 'newUsers', 'sessions', 'averageSessionDuration', 'screenPageViews', 'eventCount'], dimensions: [], limit: 1 }],
   ['timeline', { metrics: ['activeUsers', 'sessions'], dimensions: ['date'], limit: 1000 }],
   // Las métricas de artículos son las compatibles con dimensiones de artículo.
   // eventCount provoca errores de compatibilidad en estas dos consultas.
@@ -109,6 +111,7 @@ const reports = [
   ['devices', { metrics: ['activeUsers', 'sessions'], dimensions: ['deviceCategory'], limit: 10 }],
   ['landing', { metrics: ['sessions', 'activeUsers'], dimensions: ['landingPagePlusQueryString'], limit: 25 }],
   ['events', { metrics: ['eventCount'], dimensions: ['eventName'], limit: 100 }],
+  ['keyEvents', { metrics: ['conversions'], dimensions: ['eventName'], limit: 25 }],
 ]
 
 function rangeBefore({ startDate, endDate }) {
@@ -142,6 +145,8 @@ export async function fetchAnalyticsReport(range) {
   ])
   const eventRows = current.events.rows
   const eventMap = Object.fromEntries(eventRows.map((row) => [row.dimensions[0], row.metrics[0]]))
+  const keyEventRows = current.keyEvents.rows
+  const keyEventMap = Object.fromEntries(keyEventRows.map((row) => [row.dimensions[0], row.metrics[0]]))
   const errors = Object.fromEntries(Object.entries(current).filter(([, result]) => result.error).map(([name, result]) => [name, result.error]))
   const total = totalFrom(current.totals)
   const previous = totalFrom(previousTotals)
@@ -160,5 +165,6 @@ export async function fetchAnalyticsReport(range) {
     landing: current.landing.rows.map((row) => ({ page: row.dimensions[0], sessions: row.metrics[0], users: row.metrics[1] })),
     funnel: { addToQuote: eventMap.add_to_quote, started: eventMap.quote_request_start, sent: eventMap.quote_request_success, contactSent: eventMap.contact_form_success, removed: eventMap.remove_from_quote },
     events: eventMap,
+    keyEvents: keyEventMap,
   } }
 }
