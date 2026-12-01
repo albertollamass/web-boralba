@@ -144,10 +144,6 @@ export default function Productos({ analytics }) {
     return productsWithCategory.filter((product) => product.assignedCategories.some((assigned) => set.has(assigned)))
   }, [productsWithCategory, descendantSets])
 
-  const productsInExact = useMemo(() => (slug) => (
-    productsWithCategory.filter((product) => product.assignedCategories.includes(slug))
-  ), [productsWithCategory])
-
   /* Familias reales de administración (data-driven, se autocompleta al añadir categorías). */
   const familySlugs = useMemo(() => {
     const set = new Set()
@@ -222,14 +218,13 @@ export default function Productos({ analytics }) {
     return !!set && set.has(active.slug)
   }
 
-  /* Productos correspondientes a la selección (hoja o categoría con productos propios). */
+  /* Productos de la selección: incluye los de sus subcategorías, de modo que
+     al entrar en una familia se ve el catálogo completo sin un clic extra. */
   const showProducts = useMemo(() => {
     if (!active) return { visible: false, list: [] }
-    const isLeaf = getChildren(active.slug).length === 0
-    const hasDirectProducts = productsInExact(active.slug).length > 0
-    if (!isLeaf && !hasDirectProducts) return { visible: false, list: [] }
-    return { visible: true, list: productsIn(active.slug) }
-  }, [active, getChildren, productsInExact, productsIn])
+    const list = productsIn(active.slug)
+    return { visible: list.length > 0, list }
+  }, [active, productsIn])
 
   /* Resultados de búsqueda en todo el catálogo. */
   const searchResults = useMemo(() => {

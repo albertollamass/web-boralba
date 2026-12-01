@@ -58,7 +58,7 @@ export default function FamilyCarousel({ families, getCatImage }) {
       <div className="home-products-grid">
         {visibleFamilies.map((family) => (
           <article className="home-family-card" key={family.slug}>
-            <Link to={`/categoria/${family.slug}`} className="home-family-card-link" aria-label={`Ver gama ${family.name}`}>
+            <Link to={`/productos?g=${family.slug}`} className="home-family-card-link" aria-label={`Ver gama ${family.name}`}>
               <div className="home-product-image">
                 <img src={getCatImage(family.slug)} alt={family.name} loading="lazy" draggable={false} />
               </div>
