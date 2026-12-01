@@ -42,7 +42,7 @@ function FlyoutItem({ node, open, onEnter, onLeave }) {
       onMouseEnter={show}
       onMouseLeave={onLeave}
     >
-      <Link to={`/productos?g=${node.slug}`}>
+      <Link to={`/categoria/${node.slug}`}>
         <span>{node.name}</span>
         {node.children.length > 0 && <span className="chevron">‹</span>}
       </Link>
@@ -147,7 +147,7 @@ function MobileNode({ node, depth = 0, onNavigate }) {
         </button>
       ) : (
         <Link
-          to={`/productos?g=${node.slug}`}
+          to={`/categoria/${node.slug}`}
           onClick={onNavigate}
           className="sub leaf"
           style={{ paddingLeft: 16 + depth * 18 }}
