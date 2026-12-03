@@ -417,7 +417,7 @@ function ProductIndexationTable({ products, inspections, filter, query, category
   })
   if (!products.length) return <p className="seo-empty">No hay productos indexables cargados desde Firebase.</p>
   if (!visible.length) return <p className="seo-empty">No hay productos con este filtro.</p>
-   return <div className="seo-table-wrap"><table className="admin-table seo-indexation-table"><thead><tr><th>Producto</th><th>Estado y explicación</th><th>Qué hacer</th><th>Actualizado</th><th /></tr></thead><tbody>{visible.map(({ product, url, inspection, state, issues }) => {
+   return <div className="seo-table-wrap"><table className="admin-table seo-indexation-table"><thead><tr><th>Producto</th><th>Estado y explicación</th><th>Qué hacer</th><th>Actualizado</th><th /></tr></thead><tbody>{visible.map(({ product, url, inspection, state, issues, rowPriority }) => {
       const label = state === 'indexed' ? 'Indexado' : state === 'pending' ? 'Pendiente de indexación' : state === 'follow-up' ? 'En seguimiento' : state === 'error' ? 'Error de indexación' : 'Sin comprobar'
       const tone = state === 'indexed' ? 'ok' : state === 'error' ? 'error' : 'pending'
       const explanation = inspectionExplanation(inspection)
