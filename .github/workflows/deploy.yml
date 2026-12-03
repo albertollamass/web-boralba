@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # El catálogo se sincroniza una vez al día; los pushes normales reutilizan
-    # el sitemap publicado y no hacen lecturas masivas de Firestore.
+    # El catálogo también se sincroniza en cada push para incluir los productos
+    # publicados en el sitemap del despliegue.
     - cron: '17 3 * * *'
   workflow_dispatch:
 
@@ -30,7 +30,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          SITEMAP_SYNC_CATALOG: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'true' || 'false' }}
+          SITEMAP_SYNC_CATALOG: 'true'
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}

@@ -97,6 +97,8 @@
 .seo-indexation-table td:first-child strong { white-space: normal !important; }
 .seo-indexation-table td:first-child small { white-space: nowrap; }
 .seo-indexation-table td:nth-child(4) span, .seo-indexation-table td:nth-child(4) small { white-space: normal; }
+.seo-priority-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.seo-attention > div > strong { margin-top: 8px; }
 .seo-keywords-table { min-width: 760px !important; }
 .seo-products-table { min-width: 980px !important; }
 .seo-products-table td:nth-child(3), .seo-products-table th:nth-child(3) { min-width: 180px; white-space: normal; }

@@ -18,7 +18,9 @@ const siteUrl = (process.env.SITE_URL || 'https://boralba.es').replace(/\/$/, ''
 const projectId = process.env.VITE_FIREBASE_PROJECT_ID
 const apiKey = process.env.VITE_FIREBASE_API_KEY
 const previousSitemap = await readFile('public/sitemap.xml', 'utf8').catch(() => '')
-const syncCatalog = process.env.SITEMAP_SYNC_CATALOG === 'true'
+// Refresh the catalog on every build so newly published products enter the
+// sitemap without a separate/manual synchronization step.
+const syncCatalog = process.env.SITEMAP_SYNC_CATALOG !== 'false' && Boolean(projectId && apiKey)
 
 const staticRoutes = [
   '/',
