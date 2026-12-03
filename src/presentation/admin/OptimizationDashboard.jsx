@@ -49,6 +49,9 @@ export default function OptimizationDashboard() {
   useEffect(() => { load() }, [load])
 
   const recommendations = useMemo(() => buildRecommendations({ analytics, searchConsole, products, getCategoryPathLabel, history }), [analytics, searchConsole, products, getCategoryPathLabel, history])
+  const measurementRecommendation = recommendationId === 'analytics-measurement-quote' || recommendationId === 'quote-event-review'
+    ? buildQuoteMeasurementRecommendation(analytics)
+    : null
   const connectAll = async () => {
     setLoading(true); setMessage('')
     try {
@@ -68,7 +71,12 @@ export default function OptimizationDashboard() {
   return <section className="optimization-dashboard">
     <header className="optimization-heading"><div><span className="admin-kicker">Mejora continua · datos reales</span><h2>Asistente de mejora web</h2><p className="muted">Detecta qué merece atención y decide tú qué cambios aplicar. Esta sección nunca modifica el sitio por sí sola.</p></div><div className="optimization-actions"><button className="btn btn-primary btn-sm" onClick={connectAll} disabled={loading}>{loading ? 'Consultando…' : 'Actualizar datos'}</button><button className="btn btn-outline btn-sm" onClick={() => setShowHistory((value) => !value)}>{showHistory ? 'Ocultar historial' : 'Ver historial'}</button></div></header>
     <SourceStatus analytics={analytics} searchConsole={searchConsole} />
-    {recommendationId && <section className="optimization-explainer"><strong>Solución asistida para una recomendación de Analítica</strong><span>Has llegado desde «{recommendationId}». Revisa la evidencia, prepara una acción concreta y guárdala en el historial. Las propuestas de contenido siguen pudiéndose editar, aprobar y publicar desde este asistente; las incidencias de medición incluyen instrucciones para OpenCode.</span></section>}
+    {measurementRecommendation && <QuoteMeasurementCheck recommendation={measurementRecommendation} onSave={async (result) => {
+      const entry = await optimizationHistoryRepository.saveRecommendation({ ...measurementRecommendation, status: 'tested', action: 'Prueba manual de envío y medición de presupuesto.', testResult: result, notes: result, testedAt: new Date().toISOString() })
+      setHistory((current) => [entry, ...current])
+      setMessage('Resultado de la prueba guardado en el historial.')
+    }} />}
+    {recommendationId && !measurementRecommendation && <section className="optimization-explainer"><strong>Solución asistida para una recomendación de Analítica</strong><span>Has llegado desde «{recommendationId}». Revisa la evidencia, prepara una acción concreta y guárdala en el historial.</span></section>}
     {message && <p className="optimization-message" role="status">{message}</p>}
     <section className="optimization-explainer"><strong>Cómo se decide una recomendación</strong><span>Solo se muestra cuando hay una señal medible y suficiente. «Confirmado» significa que la comprobación lo demuestra; «Revisar» indica una posible causa que necesita comprobarse antes de actuar. El asistente usa reglas y datos del sitio; no necesita una cuenta de inteligencia artificial ni expone claves privadas.</span></section>
     <section className="optimization-list"><div className="optimization-section-heading"><h3>Problemas y oportunidades detectadas</h3><span>{recommendations.length} resultado{recommendations.length === 1 ? '' : 's'}</span></div>{recommendations.length ? recommendations.map((item) => <RecommendationCard key={item.id} item={item} onRegister={() => setForm({ title: item.title, target: item.target, action: item.action, notes: '', metricType: item.metricType })} onAssist={() => item.product && setProposalTarget(item.product)} />) : <p className="optimization-empty">No hay recomendaciones suficientemente justificadas con las fuentes conectadas.</p>}</section>
@@ -76,6 +84,47 @@ export default function OptimizationDashboard() {
     <ImprovementForm form={form} setForm={setForm} onSubmit={registerImprovement} />
     {showHistory && <History history={history} sources={{ analytics, searchConsole }} products={products} onOpen={(product) => setProposalTarget(product)} />}
     {proposalTarget && <ProposalEditor product={proposalTarget} history={history} updateProduct={updateProduct} onHistory={(entry) => setHistory((current) => [entry, ...current])} onPublished={() => { setProposalTarget(null); setShowHistory(true); setMessage('Cambio publicado y producto reevaluado. La lista se ha actualizado automáticamente; los resultados de Google quedan en seguimiento.') }} onClose={() => setProposalTarget(null)} />}
+  </section>
+}
+
+function buildQuoteMeasurementRecommendation(analytics) {
+  const sessions = analytics?.total?.sessions
+  const eventObserved = Object.prototype.hasOwnProperty.call(analytics?.events || {}, 'quote_request_success')
+  return {
+    id: 'analytics-measurement-quote',
+    title: 'Comprobar el correo de presupuesto y su medición en Analytics',
+    target: 'Formulario de presupuesto',
+    data: `${number(sessions)} sesiones en el periodo ${period.startDate} a ${period.endDate}; quote_request_success ${eventObserved ? `observado ${number(analytics.events.quote_request_success)} veces` : 'no aparece en el informe'}.`,
+    explanation: 'La ausencia del evento en el informe no demuestra por sí sola que el envío falle: puede no haber envíos o que el evento no se haya recibido.',
+    metricType: 'analytics.sessions',
+    confidence: 'needs-review',
+    priority: 'medium',
+  }
+}
+
+function QuoteMeasurementCheck({ recommendation, onSave }) {
+  const [result, setResult] = useState('')
+  const [saving, setSaving] = useState(false)
+  const save = async (event) => {
+    event.preventDefault()
+    if (!result.trim()) return
+    setSaving(true)
+    try { await onSave(result.trim()); setResult('') } finally { setSaving(false) }
+  }
+  return <section className="optimization-explainer">
+    <strong>{recommendation.title}</strong>
+    <p><b>Datos que originaron la recomendación:</b> {recommendation.data}</p>
+    <p>{recommendation.explanation}</p>
+    <ol>
+      <li>Abre el formulario de presupuesto en una ventana de prueba con consentimiento de analítica habilitado; usa una dirección de correo que puedas revisar.</li>
+      <li>Envía una sola solicitud y espera la confirmación. Comprueba en la bandeja de entrada y en spam que llegó un único correo con los datos correctos.</li>
+      <li>En GA4 DebugView, confirma que <code>quote_request_success</code> aparece una sola vez y únicamente después de la respuesta correcta. No recargues ni vuelvas a enviar durante esta prueba.</li>
+      <li>Si falta el correo, revisa la respuesta del servicio de envío. Si falta o se duplica el evento, revisa <code>SolicitarPresupuesto.jsx</code> y repite la prueba tras corregirlo.</li>
+    </ol>
+    <form onSubmit={save}>
+      <label>Resultado de la prueba<textarea value={result} onChange={(event) => setResult(event.target.value)} required placeholder="Ej.: correo recibido una vez; quote_request_success recibido una vez en DebugView." /></label>
+      <button className="btn btn-primary btn-sm" disabled={saving || !result.trim()}>{saving ? 'Guardando…' : 'Guardar resultado'}</button>
+    </form>
   </section>
 }
 
