@@ -12,7 +12,7 @@ import { useSiteSettings } from '../../application/catalog/SiteSettingsContext'
 import { resolveTechnicalKey } from '../../domain/catalog/technicalFeatures'
 import { useQuote } from '../../application/quote/QuoteContext'
 import { variantCandidates, variantGroups, variantLabelRows, variantValue } from '../../domain/catalog/quoteVariants'
-import { productPath } from '../../domain/catalog/slug'
+import { productPath, productSlug } from '../../domain/catalog/slug'
 import { seoFields } from '../../domain/site/seo.js'
 
 const isDataUrl = (value) => typeof value === 'string' && value.startsWith('data:')
@@ -167,7 +167,11 @@ export default function ProductoDetalle({ analytics }) {
   const { getCategory, getBreadcrumb } = useCategories()
   const { settings } = useSiteSettings()
   const { addItem } = useQuote()
-  const product = getProduct(id)
+  const productById = getProduct(id)
+  const legacySlugMatches = productById || location.pathname.split('/').filter(Boolean).length !== 2
+    ? []
+    : products.filter((candidate) => productSlug(candidate) === id)
+  const product = productById || (legacySlugMatches.length === 1 ? legacySlugMatches[0] : null)
   const [activeTab, setActiveTab] = useState('descripcion')
   const [zoomImage, setZoomImage] = useState(null)
   const lightboxCloseRef = useRef(null)
@@ -216,6 +220,7 @@ export default function ProductoDetalle({ analytics }) {
   }, [zoomImage])
 
   if (!hydrated) return <div className="container section"><div className="empty-state"><h3>Cargando producto...</h3></div></div>
+  if (!product && !productById && legacySlugMatches.length > 1) return <Navigate to="/productos" replace />
   if (!product) return <Navigate to="/productos" replace />
 
   const canonicalPath = productPath(product)
