@@ -1,7 +1,7 @@
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID
 const PROPERTY = 'https://boralba.es/'
 const DOMAIN_PROPERTY = 'sc-domain:boralba.es'
-const READONLY_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly'
+const SEARCH_CONSOLE_SCOPE = 'https://www.googleapis.com/auth/webmasters'
 const GIS_URL = 'https://accounts.google.com/gsi/client'
 const API_ROOT = 'https://searchconsole.googleapis.com/webmasters/v3'
 const INSPECTION_API_ROOT = 'https://searchconsole.googleapis.com/v1'
@@ -53,7 +53,7 @@ export async function connectSearchConsole({ loginHint, forceConsent = false } =
   return new Promise((resolve, reject) => {
     const tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
-      scope: READONLY_SCOPE,
+      scope: SEARCH_CONSOLE_SCOPE,
       callback: (response) => {
         if (response.error || !response.access_token) {
           const error = new Error(response.error_description || 'Google no concedió acceso a Search Console')
@@ -109,7 +109,9 @@ async function request(path, options = {}, base = API_ROOT) {
     error.status = response.status
     throw error
   }
-  return response.json()
+  if (response.status === 204) return null
+  const body = await response.text()
+  return body ? JSON.parse(body) : null
 }
 
 const sitePathFor = (site) => encodeURIComponent(site)
@@ -461,4 +463,13 @@ export async function fetchSearchConsoleReport({ period, startDate, endDate }) {
   const data = { ...currentData, previous: previousData.summary, lastSync: new Date().toISOString(), sitemap: sitemapData, inspection: null, recommendations: [] }
   cache.set(key, { data, expiresAt: Date.now() + 5 * 60 * 1000 })
   return { status: 'connected', data }
+}
+
+export async function submitSitemap() {
+  const sitemapUrl = `${PROPERTY}sitemap.xml`
+  await request(`/sites/${sitePathFor(activeProperty)}/sitemaps/${encodeURIComponent(sitemapUrl)}`, {
+    method: 'PUT',
+  })
+  cache.clear()
+  return sitemapUrl
 }

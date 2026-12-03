@@ -6,7 +6,7 @@ import { useCategories } from '../../application/catalog/CategoriesContext'
 import { useAuth } from '../../application/identity/AuthContext'
 import SeoEditor from './SeoEditor'
 import { seoDraftRepository } from '../../infrastructure/seo/seoDraftRepository.js'
-import { canResumeSearchConsole, classifyInspection, connectSearchConsole, disconnectSearchConsole, fetchSearchConsoleReport, getCachedCatalogInspections, inspectionAdvice, inspectionExplanation, inspectSearchConsoleCatalog, isSearchConsoleConnected, markInspectionForFollowUp, searchConsoleConfig, translateSearchConsoleError } from '../../infrastructure/seo/searchConsoleClient.js'
+import { canResumeSearchConsole, classifyInspection, connectSearchConsole, disconnectSearchConsole, fetchSearchConsoleReport, getCachedCatalogInspections, inspectionAdvice, inspectionExplanation, inspectSearchConsoleCatalog, isSearchConsoleConnected, markInspectionForFollowUp, searchConsoleConfig, submitSitemap, translateSearchConsoleError } from '../../infrastructure/seo/searchConsoleClient.js'
 import { seoFields } from '../../domain/site/seo.js'
 import { productPath } from '../../domain/catalog/slug.js'
 import { canonicalFor } from '../../domain/site/site.js'
@@ -36,6 +36,8 @@ export default function SeoDashboard({ target = null }) {
   const [connected, setConnected] = useState(isSearchConsoleConnected())
   const [status, setStatus] = useState(searchConsoleConfig.isConfigured ? (isSearchConsoleConnected() ? 'connected' : 'disconnected') : 'not-configured')
   const [error, setError] = useState('')
+  const [sitemapSubmitting, setSitemapSubmitting] = useState(false)
+  const [sitemapMessage, setSitemapMessage] = useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('clicks')
   const [auditFilter, setAuditFilter] = useState('all')
@@ -129,6 +131,26 @@ export default function SeoDashboard({ target = null }) {
     setReport(null)
     setError('')
     setStatus('disconnected')
+  }
+
+  const submitCatalogSitemap = async () => {
+    if (!connected || sitemapSubmitting) return
+    setSitemapSubmitting(true)
+    setSitemapMessage('')
+    try {
+      await submitSitemap()
+      setSitemapMessage('Sitemap enviado a Google correctamente.')
+      await load(true)
+    } catch (submitError) {
+      if (submitError.status === 403) {
+        setStatus('requires-consent')
+        setError('Para enviar el sitemap, vuelve a autorizar Search Console y acepta el permiso de edición.')
+      } else {
+        setSitemapMessage(translateSearchConsoleError(submitError.message))
+      }
+    } finally {
+      setSitemapSubmitting(false)
+    }
   }
 
   const inspectCatalog = async () => {
@@ -314,7 +336,7 @@ export default function SeoDashboard({ target = null }) {
     <div className="seo-toolbar"><label>Periodo<select value={period} onChange={(event) => setPeriod(event.target.value)}>{periodOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{period === 'custom' && <><label>Desde<input type="date" value={dates.startDate} onChange={(event) => setDates({ ...dates, startDate: event.target.value })} /></label><label>Hasta<input type="date" value={dates.endDate} onChange={(event) => setDates({ ...dates, endDate: event.target.value })} /></label></>}<button className="btn btn-primary btn-sm" onClick={load}>Actualizar</button></div>
     <ConnectionStatus status={status} error={error} lastSync={report?.lastSync} onConnect={connect} onDisconnect={disconnect} />
      <Panel title="1. Estado general del SEO" note="Una lectura rápida del estado actual, sin tener que interpretar cada cifra."><div className="seo-stats">{displayMetricCards.map(([label, value, explanation]) => <div className="seo-stat" key={label} title={explanation} tabIndex="0"><span>{label} <small aria-hidden="true">ⓘ</small></span><strong>{value}</strong><p>{explanation}</p></div>)}</div>
-     <div className="seo-meta-row"><span>Última sincronización: <strong>{report?.lastSync ? new Date(report.lastSync).toLocaleString('es-ES') : 'Pendiente'}</strong></span><span>Sitemap: <strong>{report?.sitemap?.status || 'Pendiente de sincronización'}</strong></span><span>Errores de sitemap: <strong>{report?.sitemap?.errors == null ? 'Pendiente' : report?.sitemap?.errors}</strong></span></div>
+      <div className="seo-meta-row"><span>Última sincronización: <strong>{report?.lastSync ? new Date(report.lastSync).toLocaleString('es-ES') : 'Pendiente'}</strong></span><span>Sitemap: <strong>{report?.sitemap?.status || 'Pendiente de sincronización'}</strong></span><span>Errores de sitemap: <strong>{report?.sitemap?.errors == null ? 'Pendiente' : report?.sitemap?.errors}</strong></span>{connected && <button className="btn btn-outline btn-sm" onClick={submitCatalogSitemap} disabled={sitemapSubmitting}>{sitemapSubmitting ? 'Enviando…' : 'Enviar sitemap a Google'}</button>}{sitemapMessage && <span role="status">{sitemapMessage}</span>}</div>
      <SeoDecisionSummary auditCount={audit.length} errors={catalogSummary.errors} pending={catalogSummary.pending} indexed={catalogSummary.indexed} /></Panel>
      <Panel title="2. Problemas que requieren atención" note="Aquí aparecen primero los problemas que sí necesitan una decisión o una revisión tuya."><AuditFilters auditFilter={auditFilter} setAuditFilter={setAuditFilter} auditFamily={auditFamily} setAuditFamily={setAuditFamily} auditSubfamily={auditSubfamily} setAuditSubfamily={setAuditSubfamily} auditPriority={auditPriority} setAuditPriority={setAuditPriority} auditResolution={auditResolution} setAuditResolution={setAuditResolution} families={auditFamilies} subfamilies={auditSubfamilies} /><ActiveAuditSection audit={audit} updateProduct={updateProduct} /></Panel>
      <Panel title="3. Soluciones y mejoras preparadas" note="Las recomendaciones se basan en datos reales. Aplicar cambios, publicarlos o esperar siempre queda bajo tu control."><Recommendations report={report} /></Panel>
