@@ -1,4 +1,10 @@
 /* SEO administration */
+.seo-opportunity-period { margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; background: var(--color-surface-soft, #f4f6f8); line-height: 1.5; }
+.seo-opportunity-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 14px; }
+.seo-opportunity-list .seo-recommendation { min-width: 0; }
+.seo-opportunity-list .seo-recommendation p { overflow-wrap: anywhere; }
+.seo-opportunity-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.seo-opportunity-tags span { border-radius: 999px; padding: 4px 8px; background: var(--color-surface-soft, #f4f6f8); font-size: .75rem; }
 .seo-dashboard { display: grid; gap: 20px; }
 .seo-heading, .seo-panel-heading, .seo-toolbar, .seo-meta-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .seo-heading h2 { margin: 4px 0 6px; font-size: clamp(2rem, 4vw, 3rem); }
