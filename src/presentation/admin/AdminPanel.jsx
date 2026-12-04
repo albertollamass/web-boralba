@@ -168,7 +168,7 @@ export default function AdminPanel({ telemetry, documentStorage }) {
           <button type="button" className={view === 'optimization' ? 'active' : ''} onClick={() => setView('optimization')}>Asistente de mejora web</button>
         </div>
 
-          {view === 'seo' ? <SeoDashboardBoundary target={seoTarget} /> : view === 'analytics' ? <AnalyticsDashboard /> : view === 'optimization' ? <OptimizationDashboard /> : view === 'configuracion' ? <SettingsView settings={settings} onSave={updateSettings} /> : view === 'categorias' ? (
+          {view === 'seo' ? <SeoDashboardBoundary target={seoTarget} /> : view === 'analytics' ? <AnalyticsDashboard products={products} categoryLabel={catName} /> : view === 'optimization' ? <OptimizationDashboard /> : view === 'configuracion' ? <SettingsView settings={settings} onSave={updateSettings} /> : view === 'categorias' ? (
           catForm.open ? (
             <CategoryForm
               initial={catForm.editing}

@@ -103,10 +103,21 @@ const viewItemFilter = { filter: { fieldName: 'eventName', stringFilter: { match
 const categoryPageFilter = { filter: { fieldName: 'pagePathPlusQueryString', stringFilter: { matchType: 'BEGINS_WITH', value: '/categoria/' } } }
 const reports = [
   ['totals', { metrics: ['activeUsers', 'newUsers', 'sessions', 'averageSessionDuration', 'screenPageViews', 'eventCount'], dimensions: [], limit: 1 }],
-  ['timeline', { metrics: ['activeUsers', 'sessions'], dimensions: ['date'], limit: 1000 }],
+  ['timeline', { metrics: ['activeUsers', 'sessions', 'screenPageViews'], dimensions: ['date'], limit: 1000 }],
   // itemsViewed es la métrica de artículos compatible con itemId, itemName e itemCategory.
   // El filtro limita el resultado a visualizaciones de producto, no a páginas de categoría.
-  ['products', { metrics: ['itemsViewed'], dimensions: ['itemId', 'itemName'], limit: 25, dimensionFilter: viewItemFilter }],
+  ['products', { metrics: ['itemsViewed', 'totalUsers'], dimensions: ['itemId', 'itemName'], limit: 1000, dimensionFilter: viewItemFilter }],
+  ['productActions', {
+    metrics: ['eventCount'],
+    dimensions: ['eventName', 'itemId'],
+    limit: 1000,
+    dimensionFilter: {
+      orGroup: {
+        expressions: ['add_to_quote', 'quote_request_start', 'quote_request_success']
+          .map((name) => ({ filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: name } } })),
+      },
+    },
+  }],
   ['categories', { metrics: ['itemsViewed'], dimensions: ['itemCategory'], limit: 25, dimensionFilter: viewItemFilter }],
   // Se mantiene separada para no interpretar una visita a /categoria/* como una
   // visualización de los artículos que pertenecen a esa categoría.
@@ -147,7 +158,11 @@ export async function fetchAnalyticsReport(range) {
   const previousRange = rangeBefore(range)
   const [current, previousTotals] = await Promise.all([
     loadReports(range),
-    report({ ...reports[0][1], ...previousRange }),
+    Promise.all([
+      report({ ...reports[0][1], ...previousRange }),
+      report({ ...reports.find(([name]) => name === 'products')[1], ...previousRange }),
+      report({ ...reports.find(([name]) => name === 'productActions')[1], ...previousRange }),
+    ]),
   ])
   const eventRows = current.events.rows
   const eventMap = Object.fromEntries(eventRows.map((row) => [row.dimensions[0], row.metrics[0]]))
@@ -155,14 +170,32 @@ export async function fetchAnalyticsReport(range) {
   const keyEventMap = Object.fromEntries(keyEventRows.map((row) => [row.dimensions[0], row.metrics[0]]))
   const errors = Object.fromEntries(Object.entries(current).filter(([, result]) => result.error).map(([name, result]) => [name, result.error]))
   const total = totalFrom(current.totals)
-  const previous = totalFrom(previousTotals)
+  const previous = totalFrom(previousTotals[0])
+  const productActions = current.productActions.rows
+  const actionsByProduct = {}
+  productActions.forEach((row) => {
+    const [event, id] = row.dimensions
+    if (!meaningfulText(id)) return
+    actionsByProduct[id] ||= {}
+    actionsByProduct[id][event] = (actionsByProduct[id][event] || 0) + row.metrics[0]
+  })
+  const previousActions = {}
+  previousTotals[2].rows.forEach((row) => {
+    const [event, id] = row.dimensions
+    if (!meaningfulText(id)) return
+    previousActions[id] ||= {}
+    previousActions[id][event] = (previousActions[id][event] || 0) + row.metrics[0]
+  })
+  errors.productActions = current.productActions.error
   return { status: 'ready', data: {
     total: total ? { ...total, recurringUsers: Math.max(0, total.activeUsers - total.newUsers), averageSessionDuration: total.sessions ? total.engagement / total.sessions : 0 } : null,
     previous: previous ? { ...previous, recurringUsers: Math.max(0, previous.activeUsers - previous.newUsers), averageSessionDuration: previous.sessions ? previous.engagement / previous.sessions : 0 } : null,
     errors,
     states: Object.fromEntries(Object.entries(current).map(([name, result]) => [name, result.state])),
-    timeline: current.timeline.rows.map((row) => ({ date: row.dimensions[0], activeUsers: row.metrics[0], sessions: row.metrics[1] })),
-    products: current.products.rows.map((row) => ({ id: row.dimensions[0], name: row.dimensions[1], views: row.metrics[0] })),
+    timeline: current.timeline.rows.map((row) => ({ date: row.dimensions[0], activeUsers: row.metrics[0], sessions: row.metrics[1], views: row.metrics[2] })),
+    products: current.products.rows.map((row) => ({ id: row.dimensions[0], name: row.dimensions[1], views: row.metrics[0], users: row.metrics[1], ...(actionsByProduct[row.dimensions[0]] || {}) })),
+    previousProducts: previousTotals[1].rows.map((row) => ({ id: row.dimensions[0], views: row.metrics[0] })),
+    previousActions,
     categories: current.categories.rows.map((row) => ({ name: row.dimensions[0], views: row.metrics[0] })),
     categoryPages: current.categoryPages.rows.map((row) => ({ page: row.dimensions[0], views: row.metrics[0] })),
     searches: current.searches.rows.filter((row) => meaningfulText(row.dimensions[0]) && row.metrics[0] > 0).map((row) => ({ term: row.dimensions[0], searches: row.metrics[0] })),
