@@ -1,0 +1,23 @@
+.redirects301 { margin-top: 20px; }
+.redirects301 header, .redirects301-actions, .redirects301-row, .redirects301-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.redirects301 header { margin-bottom: 18px; }
+.redirects301 h2 { margin: 0 0 5px; }
+.redirects301 p { color: #64748b; }
+.redirects301-warning, .redirects301-pending { display: flex; flex-direction: column; gap: 4px; background: #fff7ed; color: #9a3412; padding: 14px 16px; border-radius: 8px; margin: 14px 0; }
+.redirects301-actions { justify-content: flex-start; flex-wrap: wrap; margin: 16px 0; }
+.redirects301-actions input:not([type=file]) { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; margin-left: auto; }
+.redirects301-status { font-size: .9rem; }
+.redirects301-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 14px 0; }
+.redirects301-summary span { display: flex; justify-content: space-between; gap: 8px; background: #f1f5f9; border-radius: 7px; padding: 10px 12px; }
+.redirects301-list { display: grid; gap: 10px; }
+.redirects301-row { align-items: flex-start; flex-wrap: wrap; border: 1px solid #e2e8f0; border-radius: 9px; padding: 14px; }
+.redirects301-old, .redirects301-edit { display: grid; gap: 6px; min-width: 220px; flex: 1; overflow-wrap: anywhere; }
+.redirects301-old small, .redirects301-edit small { color: #64748b; }
+.redirects301-edit select { width: 100%; padding: 8px; }
+.redirects301-controls { justify-content: flex-start; flex-wrap: wrap; }
+.redirects301-state { font-size: .8rem; font-weight: 700; }
+.redirects301-state.approved { color: #15803d; }
+.redirects301-state.missing { color: #b45309; }
+.redirects301-state.rejected { color: #64748b; }
+.redirects301-empty { padding: 22px; background: #f8fafc; border-radius: 8px; }
+@media (max-width: 700px) { .redirects301 header { align-items: flex-start; flex-direction: column; } .redirects301-actions input:not([type=file]) { margin-left: 0; width: 100%; } .redirects301-row { display: grid; } }

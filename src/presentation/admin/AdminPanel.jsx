@@ -13,6 +13,7 @@ import SeoDashboard from './SeoDashboard'
 import { disconnectSearchConsole } from '../../infrastructure/seo/searchConsoleClient.js'
 import AnalyticsDashboard from './AnalyticsDashboard.jsx'
 import OptimizationDashboard from './OptimizationDashboard.jsx'
+import Redirects301 from './Redirects301.jsx'
 
 const emptyProduct = () => ({
   name: '',
@@ -87,7 +88,7 @@ export default function AdminPanel({ telemetry, documentStorage }) {
 
   useEffect(() => {
     const requestedView = searchParams.get('vista')
-    if (requestedView && ['products', 'categorias', 'configuracion', 'seo', 'analytics', 'optimization'].includes(requestedView) && !editProductId && !seoTargetId) setView(requestedView)
+    if (requestedView && ['products', 'categorias', 'configuracion', 'seo', 'redirects', 'analytics', 'optimization'].includes(requestedView) && !editProductId && !seoTargetId) setView(requestedView)
     if (seoTargetId || automaticSeoTargetId) {
       setView('seo')
       return
@@ -168,7 +169,7 @@ export default function AdminPanel({ telemetry, documentStorage }) {
           <button type="button" className={view === 'optimization' ? 'active' : ''} onClick={() => setView('optimization')}>Asistente de mejora web</button>
         </div>
 
-          {view === 'seo' ? <SeoDashboardBoundary target={seoTarget} /> : view === 'analytics' ? <AnalyticsDashboard products={products} categoryLabel={catName} /> : view === 'optimization' ? <OptimizationDashboard /> : view === 'configuracion' ? <SettingsView settings={settings} onSave={updateSettings} /> : view === 'categorias' ? (
+          {view === 'seo' || view === 'redirects' ? <><div className="admin-tabs"><button className={view === 'seo' ? 'active' : ''} onClick={() => setView('seo')}>Resumen SEO</button><button className={view === 'redirects' ? 'active' : ''} onClick={() => setView('redirects')}>Redirecciones 301</button></div>{view === 'redirects' ? <Redirects301 products={products} categories={categoriesCtx.categories || []} /> : <SeoDashboardBoundary target={seoTarget} />}</> : view === 'analytics' ? <AnalyticsDashboard products={products} categoryLabel={catName} /> : view === 'optimization' ? <OptimizationDashboard /> : view === 'configuracion' ? <SettingsView settings={settings} onSave={updateSettings} /> : view === 'categorias' ? (
           catForm.open ? (
             <CategoryForm
               initial={catForm.editing}
