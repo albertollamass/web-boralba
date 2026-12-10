@@ -20,7 +20,9 @@ export async function checkRedirectTargets(urls) {
     return urls.map((url) => ({ url, status: null, result: 'unavailable', detail: 'La comprobación HTTP solo funciona desde boralba.es.' }))
   }
   const origin = window.location.origin
-  return Promise.all(urls.map(async (url) => {
+  const results = []
+  for (let offset = 0; offset < urls.length; offset += 4) {
+    results.push(...await Promise.all(urls.slice(offset, offset + 4).map(async (url) => {
     let target
     try { target = new URL(url) } catch { return { url, status: null, result: 'unavailable', detail: 'URL no válida.' } }
     const localEmulatorTarget = emulatorMode && target.protocol === 'http:' && target.origin === origin
@@ -45,5 +47,7 @@ export async function checkRedirectTargets(urls) {
     } catch (error) {
       return { url, status: null, result: 'unavailable', detail: error.name === 'TimeoutError' ? 'Tiempo de espera agotado.' : 'No se pudo completar la comprobación HTTP.' }
     }
-  }))
+    })))
+  }
+  return results
 }
