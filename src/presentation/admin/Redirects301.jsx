@@ -3,146 +3,138 @@ import { productPath } from '../../domain/catalog/slug.js'
 import { checkRedirectTargets, loadRedirects, saveRedirects } from '../../infrastructure/seo/redirectsRepository.js'
 import '../styles/redirects-301.css'
 
-const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-const pathOf = (value) => {
-  try { return new URL(value, 'https://led-iluminacion.es').pathname.replace(/\/+$/, '') || '/' } catch { return '' }
-}
+const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(\d)\s*[x×-]\s*(\d)/g, '$1x$2').replace(/[^a-z0-9]+/g, ' ').trim()
+const pathOf = (value) => { try { return new URL(value, 'https://led-iluminacion.es').pathname.replace(/\/+$/, '') || '/' } catch { return '' } }
 const parseCsv = (text) => {
-  const rows = []
-  let row = [], cell = '', quoted = false
+  const rows = []; let row = [], cell = '', quoted = false
   for (let i = 0; i < text.length; i++) {
     const char = text[i]
     if (char === '"' && quoted && text[i + 1] === '"') { cell += '"'; i++ }
     else if (char === '"') quoted = !quoted
     else if (char === ',' && !quoted) { row.push(cell); cell = '' }
-    else if ((char === '\n' || char === '\r') && !quoted) {
-      if (char === '\r' && text[i + 1] === '\n') i++
-      row.push(cell); if (row.some((item) => item.trim())) rows.push(row)
-      row = []; cell = ''
-    } else cell += char
+    else if ((char === '\n' || char === '\r') && !quoted) { if (char === '\r' && text[i + 1] === '\n') i++; row.push(cell); if (row.some((v) => v.trim())) rows.push(row); row = []; cell = '' }
+    else cell += char
   }
   if (cell || row.length) { row.push(cell); rows.push(row) }
   return rows
 }
-const tokenize = (value) => normalize(value).split('-').filter((part) => part.length > 2)
-
+const productText = (p) => [p.name, p.ref, p.slug, p.category, p.categoryName, p.description, p.features, p.tags, p.technicalInfo, p.variants].flat(Infinity).filter((v) => typeof v === 'string' || typeof v === 'number').join(' ')
 function findMatches(oldUrl, products, categories, validPaths) {
-  const oldPath = pathOf(oldUrl)
-  const slug = normalize(oldPath.split('/').filter(Boolean).at(-1))
-  const exactPath = validPaths.has(oldPath === '/' ? '/' : `${oldPath}/`)
+  const oldPath = pathOf(oldUrl), slug = oldPath.split('/').filter(Boolean).at(-1) || ''
+  const source = normalize(slug)
   const candidates = [
-    ...products.filter((item) => item.published !== false).map((item) => ({ type: 'producto', name: item.name, path: productPath(item), words: `${item.name} ${item.ref || ''} ${item.slug || ''}` })),
-    ...categories.map((item) => ({ type: 'categoría', name: item.name, path: `/categoria/${item.slug}/`, words: `${item.name} ${item.slug}` })),
-  ].map((candidate) => {
-    const candidateSlug = normalize(candidate.words)
-    const exact = candidateSlug === slug || normalize(candidate.path) === slug
-    const left = new Set(tokenize(slug)), right = new Set(tokenize(candidateSlug))
-    const score = exact ? 1 : left.size ? [...left].filter((word) => right.has(word)).length / left.size : 0
-    return { ...candidate, score, exact, valid: validPaths.has(candidate.path) }
-  }).filter((candidate) => candidate.score >= 0.35 && candidate.valid).sort((a, b) => b.score - a.score)
-  return { exactPath, candidates: candidates.slice(0, 5) }
+    ...products.filter((p) => p.published !== false).map((p) => ({ type: 'Producto', name: p.name, image: p.image, ref: p.ref, category: p.categoryName || p.category, detail: productText(p), path: productPath(p) })),
+    ...categories.map((c) => ({ type: 'Categoría', name: c.name, category: c.name, detail: c.name, path: `/categoria/${c.slug}/` })),
+    ...[...validPaths].map((path) => ({ type: 'Página', name: path === '/' ? 'Inicio' : path.split('/').filter(Boolean).at(-1).replace(/[-_]/g, ' '), detail: path, path })),
+  ].filter((c) => validPaths.has(c.path))
+  const ranked = candidates.map((c) => {
+    const text = normalize(`${c.name} ${c.ref || ''} ${c.detail || ''} ${c.path}`)
+    const words = source.split(' ').filter((w) => w.length > 1)
+    const hits = words.filter((w) => text.includes(w))
+    const exactRef = c.ref && normalize(c.ref) === source
+    const score = exactRef ? 1 : words.length ? hits.length / words.length : 0
+    return { ...c, score, reason: exactRef ? `Referencia exacta: ${c.ref}` : `${hits.length}/${words.length} términos coinciden` }
+  }).sort((a, b) => b.score - a.score)
+    .filter((candidate, index, list) => list.findIndex((item) => item.path === candidate.path) === index)
+  const possible = ranked.filter((candidate) => candidate.score >= .35)
+  const best = possible[0], safe = best && best.score >= .85 && (possible[1] == null || best.score - possible[1].score >= .2)
+  return { candidates: ranked, best, safe }
 }
 
-export default function Redirects301({ products, categories }) {
+export default function Redirects301({ products = [], categories = [] }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [checking, setChecking] = useState(false)
   const [sitemapUrls, setSitemapUrls] = useState([])
   const [message, setMessage] = useState('')
   const [filter, setFilter] = useState('')
+  const [group, setGroup] = useState('needs')
+  const [searchText, setSearchText] = useState({})
+  const [htaccessCode, setHtaccessCode] = useState('')
+  const [selected, setSelected] = useState([])
   const validPaths = useMemo(() => new Set(sitemapUrls.map((url) => new URL(url).pathname)), [sitemapUrls])
-  useEffect(() => {
-    let active = true
-    loadRedirects().then((saved) => { if (active) setRows(saved) }).catch((error) => { if (active) setMessage(error.message || 'No se pudieron cargar las redirecciones de Firebase.') }).finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [])
-  const save = (next) => {
+  useEffect(() => { let active = true; loadRedirects().then((saved) => { if (active) setRows(saved) }).catch((e) => { if (active) setMessage(e.message || 'No se pudieron cargar las redirecciones.') }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [])
+  const persist = async (next, success = 'Cambios guardados en Firebase.') => {
     setRows(next)
-    saveRedirects(next).then(() => setMessage('Cambios guardados en Firebase.')).catch((error) => setMessage(`No se guardó en Firebase: ${error.message}`))
+    try { await saveRedirects(next); setMessage(success); return true } catch (e) { setMessage(`No se guardó en Firebase: ${e.message}`); return false }
   }
   const loadSitemap = async () => {
-    try {
-      const response = await fetch('/sitemap.xml')
-      if (!response.ok) throw new Error('No se pudo leer el sitemap publicado.')
-      const xml = new DOMParser().parseFromString(await response.text(), 'application/xml')
-      const urls = [...xml.querySelectorAll('loc')].map((node) => node.textContent.trim()).filter((url) => url.startsWith('https://boralba.es/'))
-      setSitemapUrls(urls); setMessage(`${urls.length} destinos cargados. Usa «Comprobar HTTP» para validar la respuesta real.`)
-    } catch (error) { setMessage(error.message) }
+    try { const r = await fetch('/sitemap.xml'); if (!r.ok) throw Error('No se pudo leer el sitemap publicado.'); const xml = new DOMParser().parseFromString(await r.text(), 'application/xml'); const urls = [...xml.querySelectorAll('loc')].map((n) => n.textContent.trim()).filter((u) => u.startsWith('https://boralba.es/')); setSitemapUrls(urls); setMessage(`${urls.length} destinos cargados. Comparando URLs antiguas…`) }
+    catch (e) { setMessage(e.message) }
   }
-  const importFile = async (event) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-    const parsed = parseCsv(await file.text())
-    const headers = parsed.shift()?.map((header) => header.trim().toLowerCase().replace(/^"|"$/g, '')) || []
-    const urlIndex = headers.findIndex((header) => /url_antigua|url antigua|url|pagina|page/.test(header))
-    const imported = parsed.map((cells) => cells[urlIndex >= 0 ? urlIndex : 0]?.trim()).filter((url) => /^https?:\/\//i.test(url))
-    const merged = [...new Set([...rows.map((row) => row.oldUrl), ...imported])]
-    const next = merged.map((oldUrl) => rows.find((row) => row.oldUrl === oldUrl) || { oldUrl, destination: '', status: 'pending' })
-    save(next); setMessage(`${imported.length} URLs importadas. ${next.length} URLs únicas en la lista.`); event.target.value = ''
-  }
-  const importHtaccess = async (event) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-    const text = await file.text()
-    const rules = [...text.matchAll(/^\s*Redirect(?:\s+301)?\s+(\S+)\s+(https:\/\/(?:www\.)?boralba\.es\S*)/gim)]
-    const imported = rules.map(([, source, target]) => ({ oldUrl: `https://led-iluminacion.es${source.startsWith('/') ? source : `/${source}`}`, destination: new URL(target).pathname, status: 'pending', importedHtaccess: true }))
-    const byUrl = new Map(rows.map((row) => [row.oldUrl, row]))
-    imported.forEach((row) => {
-      const current = byUrl.get(row.oldUrl)
-      byUrl.set(row.oldUrl, current
-        ? { ...current, previousDestination: row.destination, ...(current.destination === row.destination && current.status === 'approved' ? {} : { destination: row.destination, status: 'pending', httpCheck: null }) }
-        : row)
+  useEffect(() => {
+    if (!sitemapUrls.length || !rows.length) return
+    const next = rows.map((row) => {
+      if (row.status === 'approved' || row.status === 'rejected' || row.status === 'missing' || row.destination) return row
+      const match = findMatches(row.oldUrl, products, categories, validPaths)
+      return match.safe ? { ...row, destination: match.best.path, matchReason: match.best.reason, matchScore: match.best.score, status: 'safe' } : match.best ? { ...row, suggestedDestination: match.best.path, matchReason: match.best.reason, matchScore: match.best.score, status: 'review' } : row
     })
-    const catchAll = /^\s*RedirectMatch\s+301\s+\^\(\.\*\)\$/im.test(text)
-    save([...byUrl.values()])
-    setMessage(`${imported.length} reglas explícitas comparadas. ${catchAll ? 'Se detectó una regla global a portada: no se importa como equivalencia válida.' : ''}`)
-    event.target.value = ''
+    if (next.some((r, i) => r !== rows[i])) persist(next, 'Coincidencias sugeridas guardadas. Las seguras están listas para revisar y aprobar.')
+  // Deliberately rerun only when newly loaded catalog/sitemap changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sitemapUrls, products, categories])
+  const importFile = async (event) => {
+    const file = event.target.files?.[0]; if (!file) return
+    const parsed = parseCsv(await file.text()), headers = parsed.shift()?.map((h) => h.trim().toLowerCase()) || []
+    const col = headers.findIndex((h) => /url_antigua|url antigua|url|pagina|page/.test(h))
+    const imported = parsed.map((r) => r[col >= 0 ? col : 0]?.trim()).filter((u) => /^https?:\/\//i.test(u))
+    const byUrl = new Map(rows.map((r) => [r.oldUrl, r])); imported.forEach((oldUrl) => { if (!byUrl.has(oldUrl)) byUrl.set(oldUrl, { oldUrl, destination: '', status: 'pending' }) })
+    await persist([...byUrl.values()], `${imported.length} URLs procesadas; se conservaron las decisiones existentes.`); event.target.value = ''
+  }
+  const assign = (oldUrl, destination) => {
+    const next = rows.map((r) => r.oldUrl === oldUrl ? { ...r, destination, status: r.status === 'approved' ? 'approved' : 'pending', httpCheck: r.destination === destination ? r.httpCheck : null, matchReason: '' } : r)
+    persist(next)
   }
   const checkHttp = async () => {
-    const redirectOrigin = import.meta.env.VITE_FIREBASE_EMULATOR_MODE === 'true' ? window.location.origin : 'https://boralba.es'
-    const targets = [...new Set(rows.filter((row) => row.destination && validPaths.has(row.destination)).map((row) => `${redirectOrigin}${row.destination}`))]
-    if (!targets.length) { setMessage('Carga el sitemap y selecciona destinos antes de comprobar HTTP.'); return }
+    const origin = import.meta.env.VITE_FIREBASE_EMULATOR_MODE === 'true' ? window.location.origin : 'https://boralba.es'
+    const targets = [...new Set(rows.filter((r) => selected.includes(r.oldUrl) && r.destination && validPaths.has(r.destination)).map((r) => `${origin}${r.destination}`))]
+    if (!targets.length) { setMessage('Selecciona filas con destino para comprobar.'); return }
     setChecking(true)
     try {
-      const results = []
-      for (let offset = 0; offset < targets.length; offset += 20) {
-        results.push(...await checkRedirectTargets(targets.slice(offset, offset + 20)))
-      }
-      const byUrl = new Map(results.map((result) => [new URL(result.url).pathname, result]))
-      const next = rows.map((row) => {
-        const httpCheck = byUrl.get(row.destination)
-        return httpCheck ? { ...row, httpCheck } : row
-      })
-      setRows(next); await saveRedirects(next)
-      setMessage(`Comprobación HTTP completada: ${results.length} destinos.`)
-    } catch (error) { setMessage(error.message || 'No se pudo completar la comprobación HTTP.') } finally { setChecking(false) }
+      const results = []; for (let i = 0; i < targets.length; i += 20) results.push(...await checkRedirectTargets(targets.slice(i, i + 20)))
+      const byPath = new Map(results.map((r) => [new URL(r.url).pathname, r]))
+      const next = rows.map((r) => byPath.has(r.destination) ? { ...r, httpCheck: byPath.get(r.destination) } : r)
+      await persist(next, `Comprobación HTTP completada: ${results.length} destinos. HTTP 200 no confirma equivalencia de producto.`)
+    } catch (e) { setMessage(e.message || 'No se pudo completar la comprobación HTTP.') } finally { setChecking(false) }
   }
-  const update = (index, changes) => save(rows.map((row, i) => i === index ? { ...row, ...changes } : row))
-  const downloadable = rows.filter((row) => row.status === 'approved' && validPaths.has(row.destination) && row.httpCheck?.status === 200 && row.httpCheck?.result === 'ok')
+  const approve = async (urls) => {
+    const next = rows.map((r) => urls.includes(r.oldUrl) && r.destination && validPaths.has(r.destination) && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok' ? { ...r, status: 'approved', approvedAt: new Date().toISOString() } : r)
+    const ok = await persist(next, 'Coincidencias aprobadas y guardadas en Firebase.'); if (ok) setSelected([])
+  }
+  const count = (status) => rows.filter((r) => status === 'errors' ? ['error', 'not-found', 'redirect', 'unavailable'].includes(r.httpCheck?.result) : status === 'safe' ? ['safe', 'review'].includes(r.status) : r.status === status).length
+  const buckets = [['needs', 'Requieren revisión', rows.filter((r) => ['safe', 'review', 'pending'].includes(r.status))], ['missing', 'Pendientes de catálogo', rows.filter((r) => r.status === 'missing')], ['rejected', 'Sin equivalencia', rows.filter((r) => r.status === 'rejected')], ['approved', 'Aprobadas', rows.filter((r) => r.status === 'approved')], ['errors', 'Errores HTTP', rows.filter((r) => ['error', 'not-found', 'redirect', 'unavailable'].includes(r.httpCheck?.result))]]
+  const current = buckets.find(([key]) => key === group)?.[2] || []
+  const visible = current.filter((r) => `${r.oldUrl} ${r.destination} ${r.matchReason}`.toLowerCase().includes(filter.toLowerCase()))
+  const exportRows = rows.filter((r) => r.status === 'approved' && validPaths.has(r.destination) && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok' && pathOf(r.oldUrl) !== r.destination)
   const download = () => {
-    const rules = downloadable.map((row) => `Redirect 301 ${pathOf(row.oldUrl)} https://boralba.es${row.destination}`).join('\n')
-    const blob = new Blob([`# Revisar antes de aplicar manualmente. Destinos del sitemap; no modifica el hosting.\n${rules}\n`], { type: 'text/plain' })
-    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'redirecciones-301.htaccess'; link.click(); URL.revokeObjectURL(link.href)
+    const sources = new Set(), destinations = new Set()
+    const lines = exportRows.filter((r) => { const source = pathOf(r.oldUrl); if (sources.has(source) || destinations.has(r.destination)) return false; sources.add(source); destinations.add(r.destination); return true }).map((r) => `Redirect 301 ${pathOf(r.oldUrl)} https://boralba.es${r.destination}`)
+    const code = `# Revisar antes de aplicar manualmente. No modifica el hosting.\n# Comprueba reglas generales RedirectMatch/RewriteRule: pueden interceptar estas rutas.\n${lines.join('\n')}\n`
+    setHtaccessCode(code); setGroup('approved'); setMessage('Código generado para revisión. No se aplica automáticamente.')
   }
-  const visible = rows.filter((row) => `${row.oldUrl} ${row.destination}`.toLowerCase().includes(filter.toLowerCase()))
-  const pendingCatalog = rows.filter((row) => row.status === 'missing')
-  const counts = { approved: rows.filter((row) => row.status === 'approved').length, pending: rows.filter((row) => row.status === 'pending').length, rejected: rows.filter((row) => row.status === 'rejected').length, errors: rows.filter((row) => ['error', 'not-found', 'redirect', 'unavailable'].includes(row.httpCheck?.result)).length }
-
+  const counts = { safe: count('safe'), review: count('review'), missing: count('missing'), rejected: count('rejected'), approved: count('approved'), errors: count('errors') }
+  const safeToApprove = rows.filter((r) => r.status === 'safe' && r.destination && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok').map((r) => r.oldUrl)
   return <section className="redirects301">
-    <header><div><h2>Redirecciones 301</h2><p>Relaciona las URLs de led-iluminacion.es con páginas realmente existentes en boralba.es.</p></div><button className="btn btn-ghost" onClick={loadSitemap}>Cargar sitemap actual</button></header>
-    <div className="redirects301-warning"><strong>Revisión manual obligatoria</strong><span>Este apartado no cambia Plesk, hosting, DNS, Microsoft 365 ni correo. No se proponen redirecciones a portada por defecto.</span></div>
-    <div className="redirects301-actions"><label className="btn btn-primary">Importar CSV<input type="file" accept=".csv,text/csv" onChange={importFile} hidden /></label><label className="btn btn-ghost">Comparar .htaccess<input type="file" accept=".htaccess,text/plain" onChange={importHtaccess} hidden /></label><button className="btn btn-ghost" onClick={checkHttp} disabled={checking || !sitemapUrls.length}>{checking ? 'Comprobando…' : 'Comprobar HTTP'}</button><button className="btn btn-ghost" disabled={!downloadable.length} onClick={download}>Revisar y descargar ({downloadable.length})</button><input aria-label="Buscar URLs" placeholder="Buscar URL…" value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
-    <div className="redirects301-summary"><span>URLs antiguas <b>{rows.length}</b></span><span>Aprobadas <b>{counts.approved}</b></span><span>Pendientes <b>{counts.pending}</b></span><span>Sin equivalencia <b>{counts.rejected}</b></span><span>Errores HTTP <b>{counts.errors}</b></span></div>
-    <p className="redirects301-status" role="status">{loading ? 'Cargando desde Firebase…' : message || `${rows.length} URLs guardadas en Firebase · ${pendingCatalog.length} pendientes de catálogo`}</p>
-    {!sitemapUrls.length && <p className="redirects301-empty">Carga el sitemap para contrastar destinos antes de aprobarlos y descargarlos.</p>}
-    {pendingCatalog.length > 0 && <p className="redirects301-pending"><strong>{pendingCatalog.length} referencias pendientes de incorporar al catálogo</strong> — no se exportarán como redirecciones.</p>}
+    <header><div><h2>Redirecciones 301</h2><p>Asigna destinos con sugerencias automáticas; tú decides qué equivalencias aprobar.</p></div><button className="btn btn-ghost" onClick={loadSitemap}>Actualizar sitemap y buscar coincidencias</button></header>
+    <div className="redirects301-warning"><strong>No se aplica ninguna redirección real</strong><span>Las aprobaciones se guardan en Firebase. El archivo se descarga para revisión y aplicación manual.</span></div>
+    <div className="redirects301-actions"><label className="btn btn-primary">Importar CSV<input type="file" accept=".csv,text/csv" onChange={importFile} hidden /></label><button className="btn btn-ghost" onClick={loadSitemap}>Cargar sitemap</button><button className="btn btn-ghost" onClick={() => approve(selected)} disabled={!selected.length}>Aprobar seleccionadas</button><button className="btn btn-ghost" onClick={() => approve(safeToApprove)} disabled={!safeToApprove.length}>Aprobar coincidencias seguras ({safeToApprove.length})</button><button className="btn btn-ghost" onClick={checkHttp} disabled={checking || !selected.length}>{checking ? 'Comprobando…' : 'Comprobar seleccionadas'}</button><button className="btn btn-ghost" disabled={!exportRows.length} onClick={download}>Preparar .htaccess ({exportRows.length})</button><input aria-label="Buscar URLs" placeholder="Buscar URL antigua o destino…" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+    <nav className="redirects301-tabs">{buckets.map(([key, title]) => <button key={key} className={group === key ? 'active' : ''} onClick={() => setGroup(key)}>{title} <b>{key === 'needs' ? counts.safe + counts.review : counts[key]}</b></button>)}</nav>
+    <p className="redirects301-status" role="status">{loading ? 'Cargando desde Firebase…' : message || `${rows.length} URLs conservadas en Firebase.`}</p>
+    {!sitemapUrls.length && <p className="redirects301-empty">Carga el sitemap actual para sugerir coincidencias y validar destinos.</p>}
     <div className="redirects301-list">{visible.map((row) => {
-      const index = rows.indexOf(row), match = findMatches(row.oldUrl, products, categories, validPaths)
+      const match = findMatches(row.oldUrl, products, categories, validPaths), rawQuery = (searchText[row.oldUrl] || '').trim(), query = normalize(rawQuery), words = query.split(' ').filter(Boolean)
+      const candidates = match.candidates.filter((candidate) => {
+        if (!words.length) return rawQuery ? candidate.path.toLowerCase().includes(rawQuery.toLowerCase()) : candidate.score >= .35
+        const searchable = normalize(`${candidate.name} ${candidate.ref || ''} ${candidate.category || ''} ${candidate.detail || ''} ${candidate.path}`)
+        return words.every((word) => searchable.includes(word))
+      }).sort((a, b) => (b.score - a.score)).slice(0, 30)
       return <article className="redirects301-row" key={row.oldUrl}>
-        <div className="redirects301-old"><strong>{row.oldUrl}</strong><small>{match.exactPath ? 'Ruta exacta en sitemap' : match.candidates.length ? 'Posibles equivalencias — revisar' : 'Sin equivalencia confirmada'}</small></div>
-        <div className="redirects301-edit"><select aria-label={`Candidato para ${row.oldUrl}`} value={row.destination} onChange={(event) => update(index, { destination: event.target.value, status: 'pending' })}><option value="">Sin destino aprobado</option>{match.candidates.map((candidate) => <option key={candidate.path} value={candidate.path}>{candidate.type}: {candidate.name} · {Math.round(candidate.score * 100)}%</option>)}{sitemapUrls.map((url) => { const path = new URL(url).pathname; return <option key={path} value={path}>{path}</option> })}</select><small>{row.destination ? validPaths.has(row.destination) ? `Sitemap · HTTP ${row.httpCheck?.status || 'pendiente'}${row.httpCheck?.result === 'redirect' ? ' · redirección intermedia 301/302' : ''}${row.httpCheck?.detail ? ` · ${row.httpCheck.detail}` : ''}` : 'Destino no validado: fuera del sitemap' : 'Sin destino'}{row.previousDestination && ` · En archivo anterior: ${row.previousDestination}`}</small></div>
-        <div className="redirects301-controls"><button className="btn btn-ghost btn-sm" onClick={() => update(index, { status: 'approved' })} disabled={!row.destination || !validPaths.has(row.destination) || row.httpCheck?.status !== 200 || row.httpCheck?.result !== 'ok'}>Aprobar</button><button className="btn btn-ghost btn-sm" onClick={() => update(index, { status: 'missing', destination: '' })}>Pendiente catálogo</button><button className="btn btn-ghost btn-sm" onClick={() => update(index, { status: 'rejected', destination: '' })}>Sin equivalencia</button><span className={`redirects301-state ${row.status}`}>{row.status === 'approved' ? 'Aprobada' : row.status === 'missing' ? 'Pendiente catálogo' : row.status === 'rejected' ? 'Sin equivalencia' : 'Pendiente'}</span></div>
+        <label className="redirects301-select"><input type="checkbox" checked={selected.includes(row.oldUrl)} onChange={(e) => setSelected(e.target.checked ? [...selected, row.oldUrl] : selected.filter((u) => u !== row.oldUrl))} /></label>
+        <div className="redirects301-old"><strong>{row.oldUrl}</strong><small>{row.matchReason || (match.safe ? `Coincidencia segura posible: ${match.best.reason}` : match.best ? `Revisar sugerencia: ${match.best.reason}` : 'Sin coincidencia clara')}</small></div>
+        <div className="redirects301-edit"><input list={`dest-${encodeURIComponent(row.oldUrl)}`} aria-label={`Buscar destino para ${row.oldUrl}`} placeholder="Buscar por nombre, referencia, medida, potencia, CRI o URL…" value={searchText[row.oldUrl] ?? row.destination ?? row.suggestedDestination ?? ''} onChange={(e) => setSearchText({ ...searchText, [row.oldUrl]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { const value = e.currentTarget.value, normalizedValue = normalize(value); const candidate = candidates.find((c) => c.path === value) || (normalizedValue ? candidates.find((c) => normalize(`${c.name} ${c.ref} ${c.category || ''} ${c.detail || ''} ${c.path}`).includes(normalizedValue)) : null); if (candidate) assign(row.oldUrl, candidate.path) } }} /><datalist id={`dest-${encodeURIComponent(row.oldUrl)}`}>{candidates.map((c) => <option key={c.path} value={c.path}>{c.name} · {c.ref || c.category || c.type}</option>)}</datalist><div className="redirects301-candidates">{candidates.slice(0, 4).map((c) => <button key={c.path} className="redirects301-candidate" onClick={() => { setSearchText({ ...searchText, [row.oldUrl]: c.path }); assign(row.oldUrl, c.path) }}>{c.image && <img src={c.image} alt="" loading="lazy" />}<span><b>{c.name}</b><small>{c.ref} {c.category} · {c.reason}</small><small className="redirects301-url">{c.path}</small></span></button>)}</div><small>{row.destination ? `HTTP ${row.httpCheck?.status || 'pendiente'}${row.httpCheck?.detail ? ` · ${row.httpCheck.detail}` : ''}` : 'Elige una sugerencia o busca en el catálogo/sitemap.'}</small></div>
+        <div className="redirects301-controls"><button className="btn btn-ghost btn-sm" onClick={() => approve([row.oldUrl])} disabled={!row.destination || !validPaths.has(row.destination) || row.httpCheck?.status !== 200 || row.httpCheck?.result !== 'ok'}>Aprobar</button><button className="btn btn-ghost btn-sm" onClick={() => persist(rows.map((r) => r.oldUrl === row.oldUrl ? { ...r, status: 'missing', destination: '' } : r))}>Pendiente catálogo</button><button className="btn btn-ghost btn-sm" onClick={() => persist(rows.map((r) => r.oldUrl === row.oldUrl ? { ...r, status: 'rejected', destination: '' } : r))}>Sin equivalencia</button><button className="btn btn-ghost btn-sm" onClick={() => { const next = rows.map((r) => { if (r.oldUrl !== row.oldUrl || r.status === 'approved') return r; const m = findMatches(r.oldUrl, products, categories, validPaths); return m.best ? { ...r, destination: m.safe ? m.best.path : '', suggestedDestination: m.best.path, status: m.safe ? 'safe' : 'review', matchReason: m.best.reason, matchScore: m.best.score } : { ...r, destination: '', status: 'pending' } }); persist(next, 'Se han actualizado las sugerencias; las aprobaciones existentes se conservaron.') }}>Volver a buscar</button><span className={`redirects301-state ${row.status}`}>{row.status === 'approved' ? 'Aprobada' : row.status === 'missing' ? 'Pendiente catálogo' : row.status === 'rejected' ? 'Sin equivalencia' : row.status === 'safe' ? 'Segura' : row.status === 'review' ? 'Dudosa' : 'Pendiente'}</span></div>
       </article>
-    })}{!visible.length && <p className="redirects301-empty">{rows.length ? 'No hay URLs que coincidan con la búsqueda.' : 'Importa el CSV de Search Console para empezar.'}</p>}</div>
+    })}{!visible.length && <p className="redirects301-empty">{rows.length ? 'No hay URLs en este grupo.' : 'Importa las URLs antiguas para comenzar.'}</p>}</div>
+    {htaccessCode && <div className="redirects301-code-actions"><button className="btn btn-primary" onClick={() => { const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([htaccessCode], { type: 'text/plain' })); link.download = 'redirecciones-301.htaccess'; link.click(); URL.revokeObjectURL(link.href) }}>Descargar .htaccess</button><textarea className="redirects301-code" aria-label="Código completo htaccess" readOnly value={htaccessCode} onFocus={(e) => e.target.select()} /></div>}
   </section>
 }
