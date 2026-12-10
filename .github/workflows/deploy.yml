@@ -4,10 +4,16 @@ on:
   push:
     branches: [main]
   schedule:
-    # El catálogo también se sincroniza en cada push para incluir los productos
-    # publicados en el sitemap del despliegue.
+    # La sincronización automática diaria se conserva; los pushes omiten lecturas completas.
+    # Para refrescar tras cambios de catálogo, ejecuta workflow_dispatch con sync_catalog=true.
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      sync_catalog:
+        description: Refresh catalog and sitemap from Firestore
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -30,7 +36,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          SITEMAP_SYNC_CATALOG: 'true'
+          SITEMAP_SYNC_CATALOG: ${{ github.event_name == 'schedule' || inputs.sync_catalog }}
+          SITEMAP_SKIP_GENERATION: ${{ github.event_name != 'schedule' && !inputs.sync_catalog }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}

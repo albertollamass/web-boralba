@@ -1,5 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
+if (process.env.SITEMAP_SKIP_GENERATION === 'true') {
+  console.log('Sitemap generation skipped; using committed public/sitemap.xml.')
+  process.exit(0)
+}
+
 async function loadLocalEnv() {
   try {
     const contents = await readFile('.env', 'utf8')
