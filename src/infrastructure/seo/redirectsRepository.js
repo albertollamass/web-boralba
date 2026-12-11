@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { db } from '../firebase/client.js'
+import { isFilteredCatalogDestination } from './redirectTargets.js'
 
 const COLLECTION = 'seo_redirects'
 const singleton = doc(db, COLLECTION, 'migration')
@@ -27,8 +28,9 @@ export async function checkRedirectTargets(urls) {
     try { target = new URL(url) } catch { return { url, status: null, result: 'unavailable', detail: 'URL no válida.' } }
     const localEmulatorTarget = emulatorMode && target.protocol === 'http:' && target.origin === origin
     const productionTarget = !emulatorMode && target.protocol === 'https:' && target.origin === origin
-    if ((!localEmulatorTarget && !productionTarget) || target.username || target.password || target.search || target.hash) {
-      return { url, status: null, result: 'unavailable', detail: 'Destino no autorizado: debe ser una URL HTTPS del mismo dominio boralba.es.' }
+    const queryAllowed = !target.search || isFilteredCatalogDestination(target.href, origin)
+    if ((!localEmulatorTarget && !productionTarget) || target.username || target.password || target.hash || !queryAllowed) {
+      return { url, status: null, result: 'unavailable', detail: 'Destino no autorizado: solo se admiten rutas del catálogo y filtros permitidos en boralba.es.' }
     }
     try {
       let response = await fetch(target.href, { method: 'HEAD', redirect: 'follow', cache: 'no-store', signal: AbortSignal.timeout(12000) })
