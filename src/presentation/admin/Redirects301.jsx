@@ -5,6 +5,12 @@ import '../styles/redirects-301.css'
 
 const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(\d)\s*[x×-]\s*(\d)/g, '$1x$2').replace(/[^a-z0-9]+/g, ' ').trim()
 const pathOf = (value) => { try { return new URL(value, 'https://led-iluminacion.es').pathname.replace(/\/+$/, '') || '/' } catch { return '' } }
+const isSameHostLoop = (row) => {
+  try {
+    const source = new URL(row.oldUrl)
+    return ['boralba.es', 'www.boralba.es'].includes(source.hostname.toLowerCase()) && pathOf(source.href) === row.destination
+  } catch { return true }
+}
 const parseCsv = (text) => {
   const rows = []; let row = [], cell = '', quoted = false
   for (let i = 0; i < text.length; i++) {
@@ -128,21 +134,32 @@ export default function Redirects301({ products = [], categories = [] }) {
   const buckets = [['needs', 'Requieren revisión', rows.filter((r) => ['safe', 'review', 'pending'].includes(r.status))], ['missing', 'Pendientes de catálogo', rows.filter((r) => r.status === 'missing')], ['rejected', 'Sin equivalencia', rows.filter((r) => r.status === 'rejected')], ['approved', 'Aprobadas', rows.filter((r) => r.status === 'approved')], ['errors', 'Errores HTTP', rows.filter((r) => ['error', 'not-found', 'redirect', 'unavailable'].includes(r.httpCheck?.result))]]
   const current = buckets.find(([key]) => key === group)?.[2] || []
   const visible = current.filter((r) => `${r.oldUrl} ${r.destination} ${r.matchReason}`.toLowerCase().includes(filter.toLowerCase()))
-  const exportRows = rows.filter((r) => r.status === 'approved' && validPaths.has(r.destination) && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok' && pathOf(r.oldUrl) !== r.destination)
+  const exportRules = useMemo(() => {
+    const sources = new Set()
+    return rows.flatMap((row) => {
+      if (row.status !== 'approved' || !row.destination || !validPaths.has(row.destination) || row.httpCheck?.status !== 200 || row.httpCheck?.result !== 'ok' || isSameHostLoop(row)) return []
+      const source = pathOf(row.oldUrl)
+      if (!source || sources.has(source)) return []
+      sources.add(source)
+      const rule = source === '/'
+        ? `RedirectMatch 301 ^/$ https://boralba.es${row.destination}`
+        : `Redirect 301 ${source} https://boralba.es${row.destination}`
+      return [rule]
+    })
+  }, [rows, validPaths])
   const download = () => {
-    const sources = new Set(), destinations = new Set()
-    const lines = exportRows.filter((r) => { const source = pathOf(r.oldUrl); if (sources.has(source) || destinations.has(r.destination)) return false; sources.add(source); destinations.add(r.destination); return true }).map((r) => `Redirect 301 ${pathOf(r.oldUrl)} https://boralba.es${r.destination}`)
-    const code = `# Revisar antes de aplicar manualmente. No modifica el hosting.\n# Comprueba reglas generales RedirectMatch/RewriteRule: pueden interceptar estas rutas.\n${lines.join('\n')}\n`
+    const code = `# Revisar antes de aplicar manualmente. No modifica el hosting.\n# Comprueba reglas generales RedirectMatch/RewriteRule: pueden interceptar estas rutas.\n${exportRules.join('\n')}\n`
     setHtaccessCode(code); setGroup('approved'); setMessage('Código generado para revisión. No se aplica automáticamente.')
   }
   const counts = { safe: count('safe'), review: count('review'), missing: count('missing'), rejected: count('rejected'), approved: count('approved'), errors: count('errors') }
-  const safeToApprove = rows.filter((r) => r.status === 'safe' && r.destination && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok').map((r) => r.oldUrl)
+  const approvedSources = new Set(rows.filter((r) => r.status === 'approved').map((r) => pathOf(r.oldUrl)))
+  const safeToApprove = rows.filter((r) => r.status === 'safe' && r.destination && validPaths.has(r.destination) && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok' && !approvedSources.has(pathOf(r.oldUrl))).map((r) => r.oldUrl)
   const uniqueOldPaths = new Set(rows.map((row) => pathOf(row.oldUrl)))
   const duplicateOldPaths = rows.length - uniqueOldPaths.size
   return <section className="redirects301">
     <header><div><h2>Redirecciones 301</h2><p>Asigna destinos con sugerencias automáticas; tú decides qué equivalencias aprobar.</p></div><button className="btn btn-ghost" onClick={loadSitemap}>Actualizar sitemap y buscar coincidencias</button></header>
     <div className="redirects301-warning"><strong>No se aplica ninguna redirección real</strong><span>Las aprobaciones se guardan en Firebase. El archivo se descarga para revisión y aplicación manual.</span></div>
-    <div className="redirects301-actions"><label className="btn btn-primary">Importar CSV<input type="file" accept=".csv,text/csv" onChange={importFile} hidden /></label><button className="btn btn-ghost" onClick={loadSitemap}>Cargar sitemap</button><button className="btn btn-ghost" onClick={() => approve(selected)} disabled={!selected.length}>Aprobar seleccionadas</button><button className="btn btn-ghost" onClick={() => approve(safeToApprove)} disabled={!safeToApprove.length}>Aprobar coincidencias seguras ({safeToApprove.length})</button><button className="btn btn-ghost" onClick={checkHttp} disabled={checking || !selected.length}>{checking ? 'Comprobando…' : 'Comprobar seleccionadas'}</button><button className="btn btn-ghost" disabled={!exportRows.length} onClick={download}>Preparar .htaccess ({exportRows.length})</button><input aria-label="Buscar URLs" placeholder="Buscar URL antigua o destino…" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+    <div className="redirects301-actions"><label className="btn btn-primary">Importar CSV<input type="file" accept=".csv,text/csv" onChange={importFile} hidden /></label><button className="btn btn-ghost" onClick={loadSitemap}>Cargar sitemap</button><button className="btn btn-ghost" onClick={() => approve(selected)} disabled={!selected.length}>Aprobar seleccionadas</button><button className="btn btn-ghost" onClick={() => approve(safeToApprove)} disabled={!safeToApprove.length}>Aprobar coincidencias seguras ({safeToApprove.length})</button><button className="btn btn-ghost" onClick={checkHttp} disabled={checking || !selected.length}>{checking ? 'Comprobando…' : 'Comprobar seleccionadas'}</button><button className="btn btn-ghost" disabled={!exportRules.length} onClick={download}>Preparar .htaccess ({exportRules.length})</button><input aria-label="Buscar URLs" placeholder="Buscar URL antigua o destino…" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
     <p className="redirects301-status">URLs guardadas: {rows.length} · Rutas únicas: {uniqueOldPaths.size} · Rutas repetidas: {duplicateOldPaths} · Seguras: {counts.safe} · Dudosas: {counts.review} · Pendientes: {count('pending')} · Aprobadas: {counts.approved}</p>
     <nav className="redirects301-tabs">{buckets.map(([key, title, bucketRows]) => <button key={key} className={group === key ? 'active' : ''} onClick={() => setGroup(key)}>{title} <b>{bucketRows.length}</b></button>)}</nav>
     <p className="redirects301-status" role="status">{loading ? 'Cargando desde Firebase…' : message || `${rows.length} URLs conservadas en Firebase.`}</p>
