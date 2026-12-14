@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { productPath } from '../../domain/catalog/slug.js'
 import { checkRedirectTargets, loadRedirects, saveRedirects } from '../../infrastructure/seo/redirectsRepository.js'
-import { applyHttpCheckResults, approveCheckedRedirects, checkDestinationForRow } from '../../infrastructure/seo/redirectCheckState.js'
+import { applyHttpCheckResults, applyRedirectSuggestions, approveCheckedRedirects, checkDestinationForRow } from '../../infrastructure/seo/redirectCheckState.js'
+import { createRedirectPersistenceQueue } from '../../infrastructure/seo/redirectPersistence.js'
 import { buildAdditionalRedirectRules, countUnique301Rules, EXISTING_ACTIVE_RULES, TEMPORARY_REMAINING_RULE } from '../../infrastructure/seo/redirectExport.js'
 import { canonicalFilteredCatalogDestination, destinationKey, filteredCatalogCandidates, importedDestination, isFilteredCatalogDestination } from '../../infrastructure/seo/redirectTargets.js'
 import '../styles/redirects-301.css'
@@ -66,7 +67,10 @@ export default function Redirects301({ products = [], categories = [] }) {
   const [htaccessCode, setHtaccessCode] = useState('')
   const [selected, setSelected] = useState([])
   const checkingHttpRef = useRef(false)
-  const persistQueueRef = useRef(Promise.resolve())
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+  const persistQueueRef = useRef(null)
+  if (!persistQueueRef.current) persistQueueRef.current = createRedirectPersistenceQueue()
   const validPaths = useMemo(() => new Set(sitemapUrls.map((url) => new URL(url).pathname)), [sitemapUrls])
   const catalogPaths = useMemo(() => new Set([
     ...products.filter((product) => product?.published !== false).map(productPath),
@@ -74,12 +78,15 @@ export default function Redirects301({ products = [], categories = [] }) {
   ]), [products, categories])
   const isKnownDestination = (path) => validPaths.has(path) || catalogPaths.has(path) || isFilteredCatalogDestination(path)
   useEffect(() => { let active = true; loadRedirects().then((saved) => { if (active) setRows(saved) }).catch((e) => { if (active) setMessage(e.message || 'No se pudieron cargar las redirecciones.') }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [])
-  const persist = async (next, success = 'Cambios guardados en Firebase.') => {
+  const persist = async (next, success = 'Cambios guardados en Firebase.', { expectedRows } = {}) => {
     try {
-      const write = persistQueueRef.current.catch(() => {}).then(() => saveRedirects(next))
-      persistQueueRef.current = write
-      await write
-      setRows(next)
+      const result = await persistQueueRef.current(
+        () => saveRedirects(next),
+        () => !expectedRows || rowsRef.current === expectedRows,
+      )
+      if (result.skipped) return false
+      rowsRef.current = result.value
+      setRows(result.value)
       setMessage(success)
       return true
     } catch (e) {
@@ -93,26 +100,16 @@ export default function Redirects301({ products = [], categories = [] }) {
   }
   useEffect(() => {
     if (!products.length || !rows.length || checkingHttpRef.current) return
-    const next = rows.map((row) => {
-      if (row.status === 'approved' || row.status === 'rejected' || row.destination) return row
-      const match = findMatches(row.oldUrl, products, categories, validPaths)
-      if (row.status === 'missing') {
-        return match.safe && row.proposedDestination !== match.best.path ? {
-          ...row,
-          proposedDestination: match.best.path,
-          proposalReason: match.best.reason,
-          proposalScore: match.best.score,
-        } : row
-      }
-      if (row.destination) {
-        return match.safe && row.destination === match.best.path && row.status !== 'safe'
-          ? { ...row, status: 'safe', matchReason: match.best.reason, matchScore: match.best.score }
-          : row
-      }
-      return match.safe ? { ...row, destination: match.best.path, matchReason: match.best.reason, matchScore: match.best.score, status: 'safe' } : match.best ? { ...row, suggestedDestination: match.best.path, matchReason: match.best.reason, matchScore: match.best.score, status: 'review' } : row
-    })
+    const next = applyRedirectSuggestions(
+      rows,
+      (oldUrl) => findMatches(oldUrl, products, categories, validPaths),
+    )
     if (next.some((row, index) => row !== rows[index])) {
-      persist(next, 'Nuevas equivalencias detectadas y guardadas como propuestas; no se han aprobado automáticamente.')
+      persist(
+        next,
+        'Nuevas equivalencias detectadas y guardadas como propuestas; no se han aprobado automáticamente.',
+        { expectedRows: rows },
+      )
     }
   // Deliberately rerun only when newly loaded catalog/sitemap changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps

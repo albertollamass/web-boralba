@@ -1,16 +1,22 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { doc, getDocFromServer, setDoc } from 'firebase/firestore'
 import { db } from '../firebase/client.js'
 import { isFilteredCatalogDestination } from './redirectTargets.js'
+import { saveAndVerifyRedirectRows } from './redirectPersistence.js'
 
 const COLLECTION = 'seo_redirects'
 const singleton = doc(db, COLLECTION, 'migration')
 export async function loadRedirects() {
-  const snapshot = await getDoc(singleton)
+  const snapshot = await getDocFromServer(singleton)
   return snapshot.exists() ? snapshot.data().rows || [] : []
 }
 
 export async function saveRedirects(rows) {
-  await setDoc(singleton, { rows, updatedAt: new Date().toISOString() })
+  const document = { rows, updatedAt: new Date().toISOString() }
+  return saveAndVerifyRedirectRows(
+    rows,
+    () => setDoc(singleton, document),
+    loadRedirects,
+  )
 }
 
 export async function checkRedirectTargets(urls) {

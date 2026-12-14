@@ -4,6 +4,42 @@ export function checkDestinationForRow(row, preferProposal = false) {
     : row?.destination || row?.proposedDestination || ''
 }
 
+export function applyRedirectSuggestions(rows, findMatches) {
+  return rows.map((row) => {
+    if (row.status === 'approved' || row.status === 'rejected' || row.destination || row.proposedDestination) return row
+
+    const match = findMatches(row.oldUrl)
+    if (row.status === 'missing') {
+      return match.safe && row.proposedDestination !== match.best.path
+        ? {
+            ...row,
+            proposedDestination: match.best.path,
+            proposalReason: match.best.reason,
+            proposalScore: match.best.score,
+          }
+        : row
+    }
+
+    if (!match.best) {
+      return row.status === 'pending' && !row.suggestedDestination
+        ? row
+        : { ...row, destination: '', status: 'pending' }
+    }
+
+    if (
+      !match.safe &&
+      row.status === 'review' &&
+      row.suggestedDestination === match.best.path &&
+      row.matchReason === match.best.reason &&
+      row.matchScore === match.best.score
+    ) return row
+
+    return match.safe
+      ? { ...row, destination: match.best.path, matchReason: match.best.reason, matchScore: match.best.score, status: 'safe' }
+      : { ...row, destination: '', suggestedDestination: match.best.path, matchReason: match.best.reason, matchScore: match.best.score, status: 'review' }
+  })
+}
+
 export function applyHttpCheckResults(rows, selectedUrls, results, destinationForRow, destinationKey) {
   const selected = new Set(selectedUrls)
   const byDestination = new Map(results.map((result) => [destinationKey(result.url), result]))

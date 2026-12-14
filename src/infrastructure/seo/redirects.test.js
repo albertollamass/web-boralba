@@ -1,10 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  applyRedirectSuggestions,
   applyHttpCheckResults,
   approveCheckedRedirects,
   checkDestinationForRow,
 } from './redirectCheckState.js'
+import {
+  createRedirectPersistenceQueue,
+  saveAndVerifyRedirectRows,
+} from './redirectPersistence.js'
 import {
   buildAdditionalRedirectRules,
   countUnique301Rules,
@@ -121,5 +126,80 @@ test('el flujo de lote registra destinos compartidos, aprueba solo tras comproba
   assert.equal(
     parseRewriteRules(EXISTING_ACTIVE_RULES).filter((rule) => rule.status === 301).length,
     27,
+  )
+})
+
+test('las sugerencias automáticas son idempotentes y no cambian propuestas ni aprobaciones', () => {
+  const rows = [
+    { oldUrl: 'https://old.example/review/', status: 'pending', destination: '' },
+    { oldUrl: 'https://old.example/proposal/', status: 'pending', destination: '', proposedDestination: '/productos/?g=perfiles' },
+    { oldUrl: 'https://old.example/approved/', status: 'approved', destination: '/productos/?g=perfiles' },
+  ]
+  const suggest = () => ({
+    safe: false,
+    best: { path: '/productos/?g=perfiles', reason: 'sugerencia', score: 0.6 },
+  })
+
+  const suggested = applyRedirectSuggestions(rows, suggest)
+  const repeated = applyRedirectSuggestions(suggested, suggest)
+  assert.notEqual(suggested[0], rows[0])
+  assert.equal(suggested[0].status, 'review')
+  assert.equal(repeated[0], suggested[0])
+  assert.equal(suggested[1], rows[1])
+  assert.equal(suggested[2], rows[2])
+})
+
+test('la cola evita escrituras automáticas obsoletas y verifica la lectura posterior', async () => {
+  const activeRows = parseRewriteRules(EXISTING_ACTIVE_RULES)
+    .filter((rule) => rule.status === 301)
+    .map((rule, index) => ({
+      oldUrl: `https://led-iluminacion.es/activa-${index + 1}/`,
+      destination: rule.destination,
+      status: 'approved',
+    }))
+  const proposals = Array.from({ length: 16 }, (_, index) => ({
+    oldUrl: `https://led-iluminacion.es/propuesta-${index + 1}/`,
+    destination: '',
+    proposedDestination: '/productos/?g=perfiles&c=tecnico',
+    status: 'pending',
+  }))
+  const pendingRows = [...activeRows, ...proposals]
+  const approvedRows = [...activeRows, ...proposals.map((row) => ({
+    ...row,
+    destination: row.proposedDestination,
+    proposedDestination: '',
+    status: 'approved',
+  }))]
+  let storedRows = pendingRows
+  let currentRows = pendingRows
+  const writeAndVerify = (rows) => saveAndVerifyRedirectRows(
+    rows,
+    async (next) => { storedRows = structuredClone(next) },
+    async () => structuredClone(storedRows),
+  )
+  const queue = createRedirectPersistenceQueue()
+  const staleSuggestion = queue(
+    () => writeAndVerify(pendingRows),
+    () => currentRows === pendingRows,
+  )
+  currentRows = approvedRows
+  const approval = queue(() => writeAndVerify(approvedRows))
+  const [staleResult, approvalResult] = await Promise.all([staleSuggestion, approval])
+
+  assert.equal(staleResult.skipped, true)
+  assert.equal(approvalResult.saved, true)
+  const reloadedRows = structuredClone(storedRows)
+  assert.equal(reloadedRows.filter((row) => row.status === 'approved').length, 43)
+  assert.equal(reloadedRows.filter((row) => row.proposedDestination).length, 0)
+})
+
+test('el guardado falla si la lectura de servidor no confirma las filas escritas', async () => {
+  await assert.rejects(
+    saveAndVerifyRedirectRows(
+      [{ oldUrl: '/a/', status: 'approved' }],
+      async () => {},
+      async () => [{ oldUrl: '/a/', status: 'pending' }],
+    ),
+    /Firebase no devolvió las redirecciones recién guardadas/,
   )
 })
