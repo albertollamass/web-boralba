@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   applyHttpCheckResults,
+  approveCheckedRedirects,
   checkDestinationForRow,
 } from './redirectCheckState.js'
 import {
@@ -28,13 +29,13 @@ test('conserva exactamente las 27 redirecciones activas con sus destinos', () =>
   )
 })
 
-test('normaliza barras finales, descarta fuentes duplicadas y conserva rutas activas', () => {
+test('normaliza barras finales y deduplica por origen, no por destino', () => {
   const destination = '/productos/?g=perfiles'
   const rows = [
     { oldUrl: 'https://led-iluminacion.es/perfiles/', destination, status: 'approved', httpCheck: { status: 200, result: 'ok' } },
     { oldUrl: 'https://led-iluminacion.es/nueva-ruta/', destination, status: 'approved', httpCheck: { status: 200, result: 'ok' } },
     { oldUrl: 'https://led-iluminacion.es/nueva-ruta', destination: '/productos/?g=perfiles&c=tecnico', status: 'approved', httpCheck: { status: 200, result: 'ok' } },
-    { oldUrl: 'https://led-iluminacion.es/otra/', destination: '/productos/?g=perfiles&c=tecnico', status: 'approved', httpCheck: { status: 200, result: 'ok' } },
+    { oldUrl: 'https://led-iluminacion.es/otra/', destination, status: 'approved', httpCheck: { status: 200, result: 'ok' } },
   ]
   const rules = buildAdditionalRedirectRules({
     rows,
@@ -47,26 +48,78 @@ test('normaliza barras finales, descarta fuentes duplicadas y conserva rutas act
   })
 
   assert.deepEqual(rules, [
-    'RewriteRule ^nueva-ruta/?$ https://boralba.es/productos/?g=perfiles&c=tecnico [R=301,L]',
+    'RewriteRule ^nueva-ruta/?$ https://boralba.es/productos/?g=perfiles [R=301,L]',
+    'RewriteRule ^otra/?$ https://boralba.es/productos/?g=perfiles [R=301,L]',
   ])
-  assert.equal(countUnique301Rules(EXISTING_ACTIVE_RULES, rules.join('\n')), 28)
+  assert.equal(countUnique301Rules(EXISTING_ACTIVE_RULES, rules.join('\n')), 29)
 })
 
-test('la comprobación en lote usa la propuesta y actualiza HTTP sin aprobar', () => {
-  const rows = [
-    { oldUrl: 'https://led-iluminacion.es/a/', destination: '', proposedDestination: '/productos/?g=perfiles' },
-    { oldUrl: 'https://led-iluminacion.es/b/', destination: '/productos/?g=perfiles&c=tecnico', proposedDestination: '/productos/?g=perfiles&c=tecnico' },
+test('el flujo de lote registra destinos compartidos, aprueba solo tras comprobación y exporta 43 reglas', () => {
+  const destinations = [
+    '/productos/?g=tira-led-24v&c=cri90',
+    '/productos/?g=tira-led-24v&c=tira-cct',
+    '/productos/?g=tira-led-24v&c=cri80',
+    '/productos/?g=perfiles&c=esquina',
+    '/productos/?g=perfiles&c=empotrar',
+    '/productos/?g=perfiles&c=tecnico',
+    '/productos/?g=perfiles',
   ]
-  const url = 'https://boralba.es/productos/?g=perfiles'
-  const result = { url, status: 200, result: 'ok' }
+  const rows = Array.from({ length: 16 }, (_, index) => ({
+    oldUrl: `https://led-iluminacion.es/propuesta-${index + 1}/`,
+    destination: '',
+    proposedDestination: destinations[index % destinations.length],
+    proposalReason: 'Destino de prueba semánticamente equivalente.',
+    status: 'pending',
+  }))
   const selected = rows.map((row) => row.oldUrl)
-  const updated = applyHttpCheckResults(rows, selected, [result], (row) => {
-    const destination = checkDestinationForRow(row, true)
-    return `https://boralba.es${destination}`
-  }, destinationKey)
+  const beforeCheck = approveCheckedRedirects(
+    rows,
+    selected,
+    destinationKey,
+    isFilteredCatalogDestination,
+    '2026-12-14T12:00:00.000Z',
+  )
+  assert.equal(beforeCheck.approvedCount, 0)
+  assert.ok(beforeCheck.rows.every((row) => row.status === 'pending'))
+  const results = destinations.map((destination) => ({
+    url: `https://boralba.es${destination}`,
+    status: 200,
+    result: 'ok',
+  }))
+  const checked = applyHttpCheckResults(
+    rows,
+    selected,
+    results,
+    (row) => `https://boralba.es${checkDestinationForRow(row, true)}`,
+    destinationKey,
+  )
 
-  assert.deepEqual(updated[0].httpCheck, result)
-  assert.equal(updated[0].status, undefined)
-  assert.equal(updated[0].proposedDestination, '/productos/?g=perfiles')
-  assert.equal(updated[1].httpCheck, undefined)
+  assert.equal(checked.filter((row) => row.httpCheck?.status === 200 && row.httpCheck?.result === 'ok').length, 16)
+  assert.ok(checked.every((row) => row.status === 'pending' && row.proposedDestination))
+
+  const { rows: approved, approvedCount } = approveCheckedRedirects(
+    checked,
+    selected,
+    destinationKey,
+    isFilteredCatalogDestination,
+    '2026-12-14T12:00:00.000Z',
+  )
+  assert.equal(approvedCount, 16)
+  assert.equal(approved.filter((row) => row.status === 'approved').length, 16)
+  assert.ok(approved.every((row) => !row.proposedDestination && row.destination && row.httpCheck?.result === 'ok'))
+
+  const addedRules = buildAdditionalRedirectRules({
+    rows: approved,
+    activeRules: EXISTING_ACTIVE_RULES,
+    pathOf: (url) => new URL(url).pathname.replace(/\/+$/, '') || '/',
+    isKnownDestination: isFilteredCatalogDestination,
+    isSameHostLoop: () => false,
+    escapeRewritePath: (path) => path,
+  })
+  assert.equal(addedRules.length, 16)
+  assert.equal(countUnique301Rules(EXISTING_ACTIVE_RULES, addedRules.join('\n')), 43)
+  assert.equal(
+    parseRewriteRules(EXISTING_ACTIVE_RULES).filter((rule) => rule.status === 301).length,
+    27,
+  )
 })

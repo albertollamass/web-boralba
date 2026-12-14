@@ -69,7 +69,6 @@ export function buildAdditionalRedirectRules({
   pathOf,
   isKnownDestination,
   isSameHostLoop,
-  destinationKey,
   escapeRewritePath,
 }) {
   const existingSources = new Set(
@@ -77,12 +76,6 @@ export function buildAdditionalRedirectRules({
       .filter((rule) => rule.status === 301)
       .map((rule) => rule.source),
   )
-  const existingDestinations = new Set(
-    parseRewriteRules(activeRules)
-      .filter((rule) => rule.status === 301)
-      .map((rule) => destinationKey(rule.destination)),
-  )
-  const seenDestinations = new Set()
   const rules = []
 
   rows.forEach((row) => {
@@ -96,11 +89,9 @@ export function buildAdditionalRedirectRules({
     ) return
 
     const source = normalizeRewriteSourcePath(pathOf(row.oldUrl))
-    const targetKey = destinationKey(row.destination)
-    if (!source || existingSources.has(source) || existingDestinations.has(targetKey) || seenDestinations.has(targetKey)) return
+    if (!source || existingSources.has(source)) return
 
     existingSources.add(source)
-    seenDestinations.add(targetKey)
     const escapedSource = escapeRewritePath(source.replace(/^\/|\/$/g, ''))
     rules.push(`RewriteRule ^${escapedSource}/?$ https://boralba.es${row.destination} [R=301,L]`)
   })

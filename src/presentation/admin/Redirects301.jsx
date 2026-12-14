@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { productPath } from '../../domain/catalog/slug.js'
 import { checkRedirectTargets, loadRedirects, saveRedirects } from '../../infrastructure/seo/redirectsRepository.js'
-import { applyHttpCheckResults, checkDestinationForRow } from '../../infrastructure/seo/redirectCheckState.js'
+import { applyHttpCheckResults, approveCheckedRedirects, checkDestinationForRow } from '../../infrastructure/seo/redirectCheckState.js'
 import { buildAdditionalRedirectRules, countUnique301Rules, EXISTING_ACTIVE_RULES, TEMPORARY_REMAINING_RULE } from '../../infrastructure/seo/redirectExport.js'
 import { canonicalFilteredCatalogDestination, destinationKey, filteredCatalogCandidates, importedDestination, isFilteredCatalogDestination } from '../../infrastructure/seo/redirectTargets.js'
 import '../styles/redirects-301.css'
@@ -65,6 +65,8 @@ export default function Redirects301({ products = [], categories = [] }) {
   const [searchText, setSearchText] = useState({})
   const [htaccessCode, setHtaccessCode] = useState('')
   const [selected, setSelected] = useState([])
+  const checkingHttpRef = useRef(false)
+  const persistQueueRef = useRef(Promise.resolve())
   const validPaths = useMemo(() => new Set(sitemapUrls.map((url) => new URL(url).pathname)), [sitemapUrls])
   const catalogPaths = useMemo(() => new Set([
     ...products.filter((product) => product?.published !== false).map(productPath),
@@ -74,7 +76,9 @@ export default function Redirects301({ products = [], categories = [] }) {
   useEffect(() => { let active = true; loadRedirects().then((saved) => { if (active) setRows(saved) }).catch((e) => { if (active) setMessage(e.message || 'No se pudieron cargar las redirecciones.') }).finally(() => { if (active) setLoading(false) }); return () => { active = false } }, [])
   const persist = async (next, success = 'Cambios guardados en Firebase.') => {
     try {
-      await saveRedirects(next)
+      const write = persistQueueRef.current.catch(() => {}).then(() => saveRedirects(next))
+      persistQueueRef.current = write
+      await write
       setRows(next)
       setMessage(success)
       return true
@@ -88,7 +92,7 @@ export default function Redirects301({ products = [], categories = [] }) {
     catch (e) { setMessage(e.message) }
   }
   useEffect(() => {
-    if (!products.length || !rows.length) return
+    if (!products.length || !rows.length || checkingHttpRef.current) return
     const next = rows.map((row) => {
       if (row.status === 'approved' || row.status === 'rejected' || row.destination) return row
       const match = findMatches(row.oldUrl, products, categories, validPaths)
@@ -162,35 +166,27 @@ export default function Redirects301({ products = [], categories = [] }) {
       .filter((destination) => destination && isKnownDestination(destination))
       .map((destination) => `${origin}${destination}`))]
     if (!targets.length) { setMessage('Selecciona filas con destino para comprobar.'); return }
+    checkingHttpRef.current = true
     setChecking(true)
     try {
       const results = []; for (let i = 0; i < targets.length; i += 20) results.push(...await checkRedirectTargets(targets.slice(i, i + 20)))
       const next = applyHttpCheckResults(rows, selected, results, (row) => `${origin}${destinationForCheck(row)}`, destinationKey)
       await persist(next, `Comprobación HTTP completada: ${results.length} destinos. HTTP 200 no confirma equivalencia de producto.`)
-    } catch (e) { setMessage(e.message || 'No se pudo completar la comprobación HTTP.') } finally { setChecking(false) }
+    } catch (e) { setMessage(e.message || 'No se pudo completar la comprobación HTTP.') } finally { checkingHttpRef.current = false; setChecking(false) }
   }
   const approve = async (urls) => {
-    const destinationForApproval = (row) => row.proposedDestination || row.destination
-    const hasCurrentSuccessfulCheck = (row, destination) => row.httpCheck?.status === 200 &&
-      row.httpCheck?.result === 'ok' &&
-      row.httpCheck?.url &&
-      destinationKey(row.httpCheck.url) === destinationKey(destination)
-    const eligible = rows.filter((r) => {
-      const destination = destinationForApproval(r)
-      return urls.includes(r.oldUrl) && r.status !== 'approved' && destination &&
-        isKnownDestination(destination) && hasCurrentSuccessfulCheck(r, destination)
-    })
-    if (!eligible.length) {
+    const { rows: next, approvedCount } = approveCheckedRedirects(
+      rows,
+      urls,
+      destinationKey,
+      isKnownDestination,
+      new Date().toISOString(),
+    )
+    if (!approvedCount) {
       setMessage('No hay coincidencias verificadas para aprobar. Revisa el destino y vuelve a comprobarlo por HTTP.')
       return
     }
-    const eligibleUrls = new Set(eligible.map((r) => r.oldUrl))
-    const next = rows.map((r) => {
-      if (!eligibleUrls.has(r.oldUrl)) return r
-      const destination = destinationForApproval(r)
-      return { ...r, destination, proposedDestination: '', proposalReason: '', proposalScore: null, status: 'approved', approvedAt: new Date().toISOString() }
-    })
-    const ok = await persist(next, `${eligible.length} coincidencia${eligible.length === 1 ? '' : 's'} aprobada${eligible.length === 1 ? '' : 's'} y guardada${eligible.length === 1 ? '' : 's'} en Firebase.`)
+    const ok = await persist(next, `${approvedCount} coincidencia${approvedCount === 1 ? '' : 's'} aprobada${approvedCount === 1 ? '' : 's'} y guardada${approvedCount === 1 ? '' : 's'} en Firebase.`)
     if (ok) setSelected([])
   }
   const count = (status) => rows.filter((r) => status === 'errors' ? ['error', 'not-found', 'redirect', 'unavailable'].includes(r.httpCheck?.result) : r.status === status).length
@@ -204,7 +200,6 @@ export default function Redirects301({ products = [], categories = [] }) {
       pathOf,
       isKnownDestination,
       isSameHostLoop,
-      destinationKey,
       escapeRewritePath,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
