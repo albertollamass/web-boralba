@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { productPath } from '../../domain/catalog/slug.js'
 import { checkRedirectTargets, loadRedirects, saveRedirects } from '../../infrastructure/seo/redirectsRepository.js'
-import { destinationKey, filteredCatalogCandidates, importedDestination, isFilteredCatalogDestination } from '../../infrastructure/seo/redirectTargets.js'
+import { applyHttpCheckResults, checkDestinationForRow } from '../../infrastructure/seo/redirectCheckState.js'
+import { buildAdditionalRedirectRules, countUnique301Rules, EXISTING_ACTIVE_RULES, TEMPORARY_REMAINING_RULE } from '../../infrastructure/seo/redirectExport.js'
+import { canonicalFilteredCatalogDestination, destinationKey, filteredCatalogCandidates, importedDestination, isFilteredCatalogDestination } from '../../infrastructure/seo/redirectTargets.js'
 import '../styles/redirects-301.css'
 
 const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(\d)\s*[x×-]\s*(\d)/g, '$1x$2').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -27,43 +29,6 @@ const parseCsv = (text) => {
 }
 const productText = (p) => [p.name, p.ref, p.slug, p.category, p.categoryName, p.description, p.features, p.tags, p.technicalInfo, p.variants].flat(Infinity).filter((v) => typeof v === 'string' || typeof v === 'number').join(' ')
 const escapeRewritePath = (path) => path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-// Base acumulativa; se conserva literalmente y no se reconstruye desde Firebase.
-const EXISTING_ACTIVE_RULES = `RewriteEngine On
-
-# Categorias y paginas
-RewriteRule ^etiqueta-producto/perfil-microprismatico/?$ https://boralba.es/productos?g=perfiles [R=301,L]
-RewriteRule ^perfiles/?$ https://boralba.es/productos?g=perfiles [R=301,L]
-RewriteRule ^contacto/?$ https://boralba.es/contacto [R=301,L]
-
-# Productos aprobados
-RewriteRule ^producto/tira-rgb-blanco-24v-19-2w-metro/?$ https://boralba.es/producto/p-1786362256217-rzfy8/tira-rgb-blanco-19-2w-m-24v/ [R=301,L]
-RewriteRule ^etiqueta-producto/tira-led-corte-libre/?$ https://boralba.es/producto/p-1786091003671-762f5/tira-cob-12w-m-24v-cri90-corte-libre/ [R=301,L]
-RewriteRule ^producto/tira-cob-cct-16w-m-24v-cri80/?$ https://boralba.es/producto/p-1786435675535-t117b/tira-cob-cct-16w-m-24v-cri80/ [R=301,L]
-RewriteRule ^producto/superficie-14-5mm-x-14-4mm/?$ https://boralba.es/producto/p-1788433279943-lsdzp/superficie-14-5mm-x-14-4mm/ [R=301,L]
-RewriteRule ^producto/superficie-20mm-x-19-7mm/?$ https://boralba.es/producto/p-1788851864371-vq7qd/superficie-20mm-x-19-7mm/ [R=301,L]
-RewriteRule ^producto/superficie-56mm-x-9-34mm/?$ https://boralba.es/producto/p-1791887184623-v7c69/perfil-led-superficie-56-9-34-mm/ [R=301,L]
-RewriteRule ^producto/superficie-17mm-x-7-8mm/?$ https://boralba.es/producto/p-1788770444629-nepex/superficie-17mm-x-7-8mm/ [R=301,L]
-RewriteRule ^producto/superficie-8mm-x-7-51mm/?$ https://boralba.es/producto/p-1788419288142-p2uza/superficie-8mm-x-7-51mm/ [R=301,L]
-RewriteRule ^producto/empotrar-15mm-x-10-4mm/?$ https://boralba.es/producto/p-1792056229215-mdlsl/perfil-led-empotrar-15-10-4-mm/ [R=301,L]
-RewriteRule ^producto/empotrar-69-6mm-x-32mm/?$ https://boralba.es/producto/p-1792566192975-4dxee/perfil-led-empotrar-69-6-32-mm/ [R=301,L]
-RewriteRule ^producto/superficie-20mm-x-15mm/?$ https://boralba.es/producto/p-1788851032594-8veop/superficie-20mm-x-15mm/ [R=301,L]
-RewriteRule ^producto/superficie-30mm-x-10mm/?$ https://boralba.es/producto/p-1790935878594-345jk/perfil-led-de-superficie-30mm-x-10mm/ [R=301,L]
-RewriteRule ^producto/tecnico-80mm-x-16-1mm/?$ https://boralba.es/producto/p-1793182931245-4aeuj/perfil-tecnico-80-16-1-mm/ [R=301,L]
-RewriteRule ^producto/tira-rgb-9w-m-24v-5mm/?$ https://boralba.es/producto/p-1786357844792-498wo/tira-rgb-9w-m-24v-5mm/ [R=301,L]
-RewriteRule ^producto/empotrar-50mm-x-35mm/?$ https://boralba.es/producto/p-1792490002564-rrw55/perfil-led-empotrar-50-35-mm/ [R=301,L]
-RewriteRule ^producto/esquina-8mm-x-8mm-2/?$ https://boralba.es/producto/p-1793091493200-vcc05/perfil-led-esquina-8-8-mm/ [R=301,L]
-RewriteRule ^producto/superficie-15x6-6mm/?$ https://boralba.es/producto/p-1791539940103-halxv/perfil-led-superficie-15-6-6-mm/ [R=301,L]
-RewriteRule ^producto/tira-rgb-7-2w-m-24v/?$ https://boralba.es/producto/p-1786102847837-02nsu/tira-rgb-7-2w-m-24v/ [R=301,L]
-RewriteRule ^producto/superficie-10x13mm/?$ https://boralba.es/producto/p-1788432198706-9efts/superficie-10mm-x-13mm/ [R=301,L]
-RewriteRule ^producto/superficie-13x12mm/?$ https://boralba.es/producto/p-1788433003352-53r8c/superficie-13mm-x-12mm/ [R=301,L]
-RewriteRule ^producto/esquina-8mm-x-8mm/?$ https://boralba.es/producto/p-1793091166677-hqru0/perfil-led-esquina-8-8-mm/ [R=301,L]
-RewriteRule ^producto/superficie-6x19mm/?$ https://boralba.es/producto/p-1788421001021-hyb50/superficie-6mm-x-19mm/ [R=301,L]
-RewriteRule ^producto/empotrar-13x12mm/?$ https://boralba.es/producto/p-1792052026195-bm8kt/perfil-led-empotrar-13-12-mm/ [R=301,L]
-
-# Portada
-RewriteCond %{QUERY_STRING} !(^|&)attachment_id(?:=|&|$) [NC]
-RewriteRule ^$ https://boralba.es/ [R=301,L]`
-const TEMPORARY_REMAINING_RULE = 'RewriteRule ^ https://boralba.es/ [R=302,L]'
 function findMatches(oldUrl, products, categories, validPaths) {
   const oldPath = pathOf(oldUrl), slug = oldPath.split('/').filter(Boolean).at(-1) || ''
   const source = normalize(slug)
@@ -167,6 +132,7 @@ export default function Redirects301({ products = [], categories = [] }) {
           ...current,
           proposedDestination: destination,
           proposalReason: evidence,
+          httpCheck: current.proposedDestination === destination ? current.httpCheck : null,
           status: 'pending',
         })
       } else if (!byUrl.has(oldUrl)) byUrl.set(oldUrl, current)
@@ -176,29 +142,54 @@ export default function Redirects301({ products = [], categories = [] }) {
   const assign = (oldUrl, destination) => {
     const match = findMatches(oldUrl, products, categories, validPaths)
     const isSafe = match.safe && match.best.path === destination
-    const next = rows.map((r) => r.oldUrl === oldUrl ? { ...r, destination, status: r.status === 'approved' ? 'approved' : isSafe ? 'safe' : 'pending', httpCheck: r.destination === destination ? r.httpCheck : null, matchReason: isSafe ? match.best.reason : '', matchScore: isSafe ? match.best.score : null, proposedDestination: '', proposalReason: '', proposalScore: null } : r)
+    const next = rows.map((r) => {
+      if (r.oldUrl !== oldUrl) return r
+      const checkMatches = r.httpCheck?.url && destinationKey(r.httpCheck.url) === destinationKey(destination)
+      return { ...r, destination, status: r.status === 'approved' ? 'approved' : isSafe ? 'safe' : 'pending', httpCheck: checkMatches ? r.httpCheck : null, matchReason: isSafe ? match.best.reason : '', matchScore: isSafe ? match.best.score : null, proposedDestination: '', proposalReason: '', proposalScore: null }
+    })
     persist(next)
   }
   const checkHttp = async () => {
     const origin = import.meta.env.VITE_FIREBASE_EMULATOR_MODE === 'true' ? window.location.origin : 'https://boralba.es'
-    const targets = [...new Set(rows.filter((r) => selected.includes(r.oldUrl) && r.destination && isKnownDestination(r.destination)).map((r) => `${origin}${r.destination}`))]
+    const preferProposals = group === 'proposals'
+    const checkRows = rows.filter((row) => selected.includes(row.oldUrl))
+    const destinationForCheck = (row) => {
+      const value = checkDestinationForRow(row, preferProposals)
+      return canonicalFilteredCatalogDestination(value, origin) || value
+    }
+    const targets = [...new Set(checkRows
+      .map((row) => destinationForCheck(row))
+      .filter((destination) => destination && isKnownDestination(destination))
+      .map((destination) => `${origin}${destination}`))]
     if (!targets.length) { setMessage('Selecciona filas con destino para comprobar.'); return }
     setChecking(true)
     try {
       const results = []; for (let i = 0; i < targets.length; i += 20) results.push(...await checkRedirectTargets(targets.slice(i, i + 20)))
-      const byPath = new Map(results.map((r) => [destinationKey(r.url), r]))
-      const next = rows.map((r) => byPath.has(destinationKey(r.destination)) ? { ...r, httpCheck: byPath.get(destinationKey(r.destination)) } : r)
+      const next = applyHttpCheckResults(rows, selected, results, (row) => `${origin}${destinationForCheck(row)}`, destinationKey)
       await persist(next, `Comprobación HTTP completada: ${results.length} destinos. HTTP 200 no confirma equivalencia de producto.`)
     } catch (e) { setMessage(e.message || 'No se pudo completar la comprobación HTTP.') } finally { setChecking(false) }
   }
   const approve = async (urls) => {
-    const eligible = rows.filter((r) => urls.includes(r.oldUrl) && r.status !== 'approved' && r.destination && isKnownDestination(r.destination) && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok')
+    const destinationForApproval = (row) => row.proposedDestination || row.destination
+    const hasCurrentSuccessfulCheck = (row, destination) => row.httpCheck?.status === 200 &&
+      row.httpCheck?.result === 'ok' &&
+      row.httpCheck?.url &&
+      destinationKey(row.httpCheck.url) === destinationKey(destination)
+    const eligible = rows.filter((r) => {
+      const destination = destinationForApproval(r)
+      return urls.includes(r.oldUrl) && r.status !== 'approved' && destination &&
+        isKnownDestination(destination) && hasCurrentSuccessfulCheck(r, destination)
+    })
     if (!eligible.length) {
       setMessage('No hay coincidencias verificadas para aprobar. Revisa el destino y vuelve a comprobarlo por HTTP.')
       return
     }
     const eligibleUrls = new Set(eligible.map((r) => r.oldUrl))
-    const next = rows.map((r) => eligibleUrls.has(r.oldUrl) ? { ...r, status: 'approved', approvedAt: new Date().toISOString() } : r)
+    const next = rows.map((r) => {
+      if (!eligibleUrls.has(r.oldUrl)) return r
+      const destination = destinationForApproval(r)
+      return { ...r, destination, proposedDestination: '', proposalReason: '', proposalScore: null, status: 'approved', approvedAt: new Date().toISOString() }
+    })
     const ok = await persist(next, `${eligible.length} coincidencia${eligible.length === 1 ? '' : 's'} aprobada${eligible.length === 1 ? '' : 's'} y guardada${eligible.length === 1 ? '' : 's'} en Firebase.`)
     if (ok) setSelected([])
   }
@@ -207,39 +198,39 @@ export default function Redirects301({ products = [], categories = [] }) {
   const current = buckets.find(([key]) => key === group)?.[2] || []
   const visible = current.filter((r) => `${r.oldUrl} ${r.destination} ${r.proposedDestination} ${r.matchReason} ${r.proposalReason}`.toLowerCase().includes(filter.toLowerCase()))
   const exportRules = useMemo(() => {
-    const sources = new Set(['/']), destinations = new Set()
-    for (const match of EXISTING_ACTIVE_RULES.matchAll(/^RewriteRule \^(.+?)\/?\$ /gm)) {
-      sources.add(`/${match[1].replace(/\/+$/, '')}`)
-    }
-    return rows.flatMap((row) => {
-      if (row.status !== 'approved' || !row.destination || !isKnownDestination(row.destination) || row.httpCheck?.status !== 200 || row.httpCheck?.result !== 'ok' || isSameHostLoop(row)) return []
-      const source = pathOf(row.oldUrl)
-      if (!source || sources.has(source) || destinations.has(row.destination)) return []
-      sources.add(source); destinations.add(row.destination)
-      const escapedSource = escapeRewritePath(source.replace(/^\/|\/$/g, ''))
-      const rule = `RewriteRule ^${escapedSource}/?$ https://boralba.es${row.destination} [R=301,L]`
-      return [rule]
+    return buildAdditionalRedirectRules({
+      rows,
+      activeRules: EXISTING_ACTIVE_RULES,
+      pathOf,
+      isKnownDestination,
+      isSameHostLoop,
+      destinationKey,
+      escapeRewritePath,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, validPaths, catalogPaths])
+  const totalExported301Rules = countUnique301Rules(EXISTING_ACTIVE_RULES, exportRules.join('\n'))
   const download = () => {
-    const code = `# Exportación acumulativa para revisión manual. No modifica el hosting.\n# Conserva literalmente las 27 reglas 301 activas y la regla temporal 302 del archivo de referencia.\n# Las propuestas no se incluyen; las nuevas reglas aprobadas preceden al comodín temporal.\n${EXISTING_ACTIVE_RULES}\n\n# Nuevas reglas aprobadas y comprobadas\n${exportRules.join('\n')}\n\n# Redirección temporal para las rutas restantes\n${TEMPORARY_REMAINING_RULE}\n`
+    const active301Rules = countUnique301Rules(EXISTING_ACTIVE_RULES)
+    const code = `# Exportación acumulativa para revisión manual. No modifica el hosting.\n# Conserva literalmente las ${active301Rules} reglas 301 activas y la regla temporal 302 del archivo de referencia.\n# Las propuestas no se incluyen; las nuevas reglas aprobadas preceden al comodín temporal.\n${EXISTING_ACTIVE_RULES}\n\n# Nuevas reglas aprobadas y comprobadas (${exportRules.length})\n${exportRules.join('\n')}\n\n# Redirección temporal para las rutas restantes\n${TEMPORARY_REMAINING_RULE}\n`
     setHtaccessCode(code); setGroup('approved'); setMessage('Código generado para revisión. No se aplica automáticamente.')
   }
   const counts = { proposals: rows.filter((r) => r.proposedDestination).length, safe: count('safe'), review: count('review'), missing: count('missing'), rejected: count('rejected'), approved: count('approved'), errors: count('errors') }
   const approvedSources = new Set(rows.filter((r) => r.status === 'approved').map((r) => pathOf(r.oldUrl)))
-  const safeToApprove = rows.filter((r) => r.status === 'safe' && r.destination && isKnownDestination(r.destination) && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok' && !approvedSources.has(pathOf(r.oldUrl))).map((r) => r.oldUrl)
+  const safeToApprove = rows.filter((r) => r.status === 'safe' && r.destination && isKnownDestination(r.destination) && r.httpCheck?.status === 200 && r.httpCheck?.result === 'ok' && r.httpCheck?.url && destinationKey(r.httpCheck.url) === destinationKey(r.destination) && !approvedSources.has(pathOf(r.oldUrl))).map((r) => r.oldUrl)
   const uniqueOldPaths = new Set(rows.map((row) => pathOf(row.oldUrl)))
   const duplicateOldPaths = rows.length - uniqueOldPaths.size
+  const visibleUrls = visible.map((row) => row.oldUrl)
+  const allVisibleSelected = visibleUrls.length > 0 && visibleUrls.every((url) => selected.includes(url))
   return <section className="redirects301">
     <header><div><h2>Redirecciones 301</h2><p>Asigna destinos con sugerencias automáticas; tú decides qué equivalencias aprobar.</p></div><button className="btn btn-ghost" onClick={loadSitemap}>Actualizar sitemap y buscar coincidencias</button></header>
     <div className="redirects301-warning"><strong>No se aplica ninguna redirección real</strong><span>Las aprobaciones se guardan en Firebase. El archivo se descarga para revisión y aplicación manual.</span></div>
-    <div className="redirects301-actions"><label className="btn btn-primary">Importar CSV<input type="file" accept=".csv,text/csv" onChange={importFile} hidden /></label><button className="btn btn-ghost" onClick={loadSitemap}>Cargar sitemap</button><button className="btn btn-ghost" onClick={() => approve(selected)} disabled={!selected.length}>Aprobar seleccionadas</button><button className="btn btn-ghost" onClick={() => approve(safeToApprove)} disabled={!safeToApprove.length}>Aprobar coincidencias seguras ({safeToApprove.length})</button><button className="btn btn-ghost" onClick={checkHttp} disabled={checking || !selected.length}>{checking ? 'Comprobando…' : 'Comprobar seleccionadas'}</button><button className="btn btn-ghost" onClick={download}>Preparar .htaccess (27 + {exportRules.length} + 302)</button><input aria-label="Buscar URLs" placeholder="Buscar URL antigua o destino…" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+    <div className="redirects301-actions"><label className="btn btn-primary">Importar CSV<input type="file" accept=".csv,text/csv" onChange={importFile} hidden /></label><button className="btn btn-ghost" onClick={loadSitemap}>Cargar sitemap</button><button className="btn btn-ghost" onClick={() => approve(selected)} disabled={!selected.length}>Aprobar seleccionadas</button><button className="btn btn-ghost" onClick={() => approve(safeToApprove)} disabled={!safeToApprove.length}>Aprobar coincidencias seguras ({safeToApprove.length})</button><button className="btn btn-ghost" onClick={checkHttp} disabled={checking || !selected.length}>{checking ? 'Comprobando…' : 'Comprobar seleccionadas'}</button><button className="btn btn-ghost" onClick={download}>Preparar .htaccess ({totalExported301Rules} únicas + 302)</button><input aria-label="Buscar URLs" placeholder="Buscar URL antigua o destino…" value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
     <p className="redirects301-status">URLs guardadas: {rows.length} · Rutas únicas: {uniqueOldPaths.size} · Rutas repetidas: {duplicateOldPaths} · Seguras: {counts.safe} · Dudosas: {counts.review} · Pendientes: {count('pending')} · Aprobadas: {counts.approved}</p>
      <nav className="redirects301-tabs">{buckets.map(([key, title, bucketRows]) => <button key={key} className={group === key ? 'active' : ''} onClick={() => setGroup(key)}>{title} <b>{bucketRows.length}</b></button>)}</nav>
     <p className="redirects301-status" role="status">{loading ? 'Cargando desde Firebase…' : message || `${rows.length} URLs conservadas en Firebase.`}</p>
     {!sitemapUrls.length && <p className="redirects301-empty">Carga el sitemap actual para sugerir coincidencias y validar destinos.</p>}
-    <div className="redirects301-list">{visible.map((row) => {
+     <div className="redirects301-list"><label className="redirects301-select-visible"><input type="checkbox" aria-label="Seleccionar todas las URLs visibles" checked={allVisibleSelected} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, ...visibleUrls])] : current.filter((url) => !visibleUrls.includes(url)))} />Seleccionar todas las visibles</label>{visible.map((row) => {
       const match = findMatches(row.oldUrl, products, categories, validPaths), rawQuery = (searchText[row.oldUrl] || '').trim(), query = normalize(rawQuery), words = query.split(' ').filter(Boolean)
       const candidates = match.candidates.filter((candidate) => {
         if (!words.length) return rawQuery ? candidate.path.toLowerCase().includes(rawQuery.toLowerCase()) : candidate.score >= .35

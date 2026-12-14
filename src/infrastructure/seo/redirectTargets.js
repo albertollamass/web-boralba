@@ -38,15 +38,20 @@ export function isFilteredCatalogDestination(value, base = 'https://boralba.es')
   }
 }
 
-export function importedDestination(value, base = 'https://boralba.es') {
+export function canonicalFilteredCatalogDestination(value, base = 'https://boralba.es') {
   try {
     const url = new URL(value, base)
     if (url.origin !== new URL(base).origin || url.username || url.password || url.hash) return ''
-    const path = `${url.pathname}${url.search}`
-    return isFilteredCatalogDestination(path, base) ? path : ''
+    return FILTERED_CATALOG_DESTINATIONS.find(
+      ({ path }) => destinationKey(path, base) === destinationKey(url.href, base),
+    )?.path || ''
   } catch {
     return ''
   }
+}
+
+export function importedDestination(value, base = 'https://boralba.es') {
+  return canonicalFilteredCatalogDestination(value, base)
 }
 
 export function filteredCatalogCandidates() {
