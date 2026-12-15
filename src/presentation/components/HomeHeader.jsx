@@ -52,7 +52,7 @@ export default function HomeHeader({ home = false, menuOpen, onMenuToggle, onNav
                 (a.homeOrder ?? 999) - (b.homeOrder ?? 999) ||
                 String(a.name || '').localeCompare(String(b.name || ''), 'es'),
             )
-            .map((c) => ({ label: c.name, to: `/productos?g=${c.slug}` })),
+            .map((c) => ({ label: c.name, to: `/categoria/${encodeURIComponent(c.slug)}/` })),
         }
       : item,
   )

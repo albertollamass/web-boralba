@@ -7,7 +7,6 @@ import { useAnalyticsPageView } from './application/analytics/useAnalyticsPageVi
 
 const Home = lazy(() => import('./presentation/pages/Home'))
 const Productos = lazy(() => import('./presentation/pages/Productos'))
-const Categoria = lazy(() => import('./presentation/pages/Categoria'))
 const ProductoDetalle = lazy(() => import('./presentation/pages/ProductoDetalle'))
 const Outlet = lazy(() => import('./presentation/pages/Outlet'))
 const Buscar = lazy(() => import('./presentation/pages/Buscar'))
@@ -49,9 +48,9 @@ export default function App({ backendEnabled, telemetry, analytics, documentStor
       <Suspense fallback={<PageLoading />}>
        <Routes>
         <Route element={<Layout analytics={analytics} />}>
-           <Route path="/" element={<Home analytics={analytics} />} />
-           <Route path="/productos" element={<Productos analytics={analytics} />} />
-           <Route path="/categoria/:slug" element={<Categoria />} />
+            <Route path="/" element={<Home analytics={analytics} />} />
+            <Route path="/productos" element={<Productos analytics={analytics} />} />
+            <Route path="/categoria/:slug" element={<Productos analytics={analytics} />} />
            <Route path="/producto/:id" element={<ProductoDetalle analytics={analytics} />} />
            <Route path="/producto/:id/:slug" element={<ProductoDetalle analytics={analytics} />} />
           <Route path="/outlet" element={<Outlet />} />

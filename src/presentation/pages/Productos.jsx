@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCategories } from '../../application/catalog/CategoriesContext'
 import { useProducts } from '../../application/catalog/ProductsContext'
 import { useSiteSettings } from '../../application/catalog/SiteSettingsContext'
@@ -99,11 +99,16 @@ export default function Productos({ analytics }) {
   const { products, hydrated, syncStatus, retry } = useProducts()
   const { categories, ROOT, getCategory, getChildren, getBreadcrumb, getCategoryPathLabel, getDescendantSlugs, hydrated: categoriesHydrated } = useCategories()
   const { settings } = useSiteSettings()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { slug: categoryRouteSlug } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const q = searchParams.get('q') || ''
-  const g = searchParams.get('g') || ''
-  const c = searchParams.get('c') || ''
+  const searchFamilySlug = searchParams.get('g') || ''
+  const searchCategorySlug = searchParams.get('c') || ''
+  const isCanonicalCategoryRoute = location.pathname.startsWith('/categoria/')
+  const routeCategory = isCanonicalCategoryRoute ? getCategory(categoryRouteSlug) : null
   const [input, setInput] = useState(q)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const inputRef = useRef(null)
@@ -111,7 +116,6 @@ export default function Productos({ analytics }) {
   const drillRef = useRef(null)
   const productsRef = useRef(null)
   const scrollPendingRef = useRef(false)
-  const setParams = (params) => setSearchParams(params)
 
   /* Sincroniza el campo con la búsqueda "confirmada" de la URL. */
   useEffect(() => { setInput(q) }, [q])
@@ -161,6 +165,41 @@ export default function Productos({ analytics }) {
     })
     return set
   }, [categories, ROOT.slug, getCategory, getChildren])
+
+  const routeTrail = routeCategory ? getBreadcrumb(routeCategory.slug) : []
+  const routeFamily = routeTrail.find((item) => familySlugs.has(item.slug))
+    || (routeCategory && familySlugs.has(routeCategory.slug) ? routeCategory : null)
+  const g = isCanonicalCategoryRoute ? routeFamily?.slug || '' : searchFamilySlug
+  const c = isCanonicalCategoryRoute && routeCategory?.slug !== routeFamily?.slug
+    ? routeCategory?.slug || ''
+    : isCanonicalCategoryRoute ? '' : searchCategorySlug
+  const setParams = (params) => {
+    if (Object.hasOwn(params, 'q')) {
+      const next = new URLSearchParams(params)
+      navigate({ pathname: '/productos', search: next.toString() ? `?${next}` : '' })
+      return
+    }
+    const categorySlug = categoryForCatalogFilter(categories, {
+      familySlug: params.g || '',
+      categorySlug: params.c || '',
+    })
+    const category = categorySlug ? getCategory(categorySlug) : null
+    if (
+      category
+      && category.published !== false
+      && category.noindex !== true
+      && category.seo?.noindex !== true
+    ) {
+      navigate(`/categoria/${encodeURIComponent(category.slug)}/`)
+      return
+    }
+    if (isCanonicalCategoryRoute) {
+      const next = new URLSearchParams(params)
+      navigate({ pathname: '/productos', search: next.toString() ? `?${next}` : '' })
+      return
+    }
+    setSearchParams(params)
+  }
 
   /* Familias: hijas directas de la raíz en Firebase, ordenadas por homeOrder
      (editable desde /admin) y luego por nombre. */
@@ -323,10 +362,6 @@ export default function Productos({ analytics }) {
   /* ---------- migas de la selección ---------- */
   const trail = active ? getBreadcrumb(active.slug) : []
   const crumbItems = trail.slice(trail.findIndex((item) => item.slug === family?.slug))
-  const crumbSearch = (slug) => (
-    slug === family?.slug ? `?g=${slug}` : `?g=${family?.slug}&c=${slug}`
-  )
-
   const familyIndex = (
     <section className="pc-families" aria-labelledby="pc-families-title">
       <header className="pc-sec-head">
@@ -341,7 +376,7 @@ export default function Productos({ analytics }) {
           <Link
             key={category.slug}
             className={`pc-family ${family?.slug === category.slug ? 'is-active' : ''}`}
-            to={{ pathname: '/productos', search: `?g=${category.slug}` }}
+            to={`/categoria/${encodeURIComponent(category.slug)}/`}
           >
             <span className="pc-family-media"><img src={imageForFamily(category)} alt={displayName(category)} loading="lazy" /></span>
             <span className="pc-family-copy">
@@ -365,7 +400,7 @@ export default function Productos({ analytics }) {
             {index === crumbItems.length - 1 ? (
               <span className="is-current">{displayName(item)}</span>
             ) : (
-              <Link to={{ pathname: '/productos', search: crumbSearch(item.slug) }} onClick={() => { scrollPendingRef.current = true }}>{displayName(item)}</Link>
+              <Link to={`/categoria/${encodeURIComponent(item.slug)}/`} onClick={() => { scrollPendingRef.current = true }}>{displayName(item)}</Link>
             )}
           </Fragment>
         ))}
@@ -432,12 +467,18 @@ export default function Productos({ analytics }) {
     </section>
   )
 
+  if (isCanonicalCategoryRoute && categoriesHydrated && !routeCategory) {
+    return <Navigate to="/productos" replace />
+  }
+
   return (
     <main className="catalog-page pc-page">
       <Seo
-        title="Productos — Iluminación LED profesional Boralba"
-        description="Catálogo de iluminación LED Boralba: tiras LED 24V y 220V, neón flex, perfiles de aluminio y paneles LED flexibles. Explora por familia o busca por referencia, tecnología o aplicación."
-        path="/productos"
+        title={canonicalCategory ? `${canonicalCategory.name} — Iluminación LED` : 'Productos — Iluminación LED profesional Boralba'}
+        description={canonicalCategory
+          ? canonicalCategory.tagline || canonicalCategory.description || `Productos LED de ${canonicalCategory.name}: soluciones profesionales Boralba para tu proyecto de iluminación.`
+          : 'Catálogo de iluminación LED Boralba: tiras LED 24V y 220V, neón flex, perfiles de aluminio y paneles LED flexibles. Explora por familia o busca por referencia, tecnología o aplicación.'}
+        path={canonicalCategory ? `/categoria/${canonicalCategory.slug}` : '/productos'}
         jsonLd={breadcrumbJsonLd([
           { name: 'Home', url: canonicalFor('/') },
           { name: 'Productos', url: canonicalFor('/productos') },

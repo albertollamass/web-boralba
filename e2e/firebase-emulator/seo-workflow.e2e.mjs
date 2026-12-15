@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { initializeApp, deleteApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { verifySeoHtml } from '../../src/domain/site/seoOptimization.js'
+import { buildCategoryIndex, productsForCategory } from '../../src/domain/catalog/categoryTree.js'
+import { productPath } from '../../src/domain/catalog/slug.js'
 
 const PROJECT_ID = 'demo-boralba-seo-optimization'
 const BASE_URL = 'http://127.0.0.1:5173'
@@ -180,6 +182,33 @@ async function assertPublishedDataAndStaticHtml() {
   assert.ok(productHtml.includes(`<link rel="canonical" href="${BASE_URL}/producto/test-cob-8w/`))
   assert.ok(familyHtml.includes('<a href="/categoria/tira-led-24v/">Tiras LED 24 V</a>'), 'El HTML de la categoría raíz debe enlazar a subcategorías.')
   assert.ok(familyHtml.includes('/producto/e2e-added-product/producto-ficticio-anadido-durante-e2e/'), 'La categoría raíz debe incluir enlaces a todos los productos descendientes, sin límite arbitrario.')
+  const categoryCatalog = categories.docs.map((document) => ({ slug: document.id, ...document.data() }))
+  const publicProducts = (await db.collection('products').get()).docs.map((document) => ({ id: document.id, ...document.data() }))
+  const categoryIndex = buildCategoryIndex(categoryCatalog)
+  for (const category of categoryCatalog) {
+    const html = await readFile(`dist/categoria/${encodeURIComponent(category.slug)}/index.html`, 'utf8')
+    const staticTitle = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]
+    const staticDescription = html.match(/<meta name="description" content="([^"]*)"/i)?.[1]
+    const staticCanonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1]
+    const expectedStaticTitle = category.seo?.title || category.seoTitle || `${category.name || 'Categoría'} — Iluminación LED`
+    const expectedStaticDescription = category.seo?.description
+      || category.seoDescription
+      || category.tagline
+      || category.description
+      || `Productos LED de ${category.name || 'esta categoría'}: soluciones profesionales Boralba para tu proyecto de iluminación.`
+    const expectedStaticCanonical = new URL(category.seo?.canonical || `/categoria/${category.slug}`, `${BASE_URL}/`)
+    expectedStaticCanonical.pathname = `${expectedStaticCanonical.pathname.replace(/\/+$/, '')}/`
+    assert.equal(staticTitle, expectedStaticTitle, `El HTML estático de ${category.slug} debe conservar el título SEO específico.`)
+    assert.equal(staticDescription, expectedStaticDescription, `El HTML estático de ${category.slug} debe conservar la metadescripción específica.`)
+    assert.equal(staticCanonical, expectedStaticCanonical.href, `El HTML estático de ${category.slug} debe conservar el canonical.`)
+    const staticProductLinks = [...html.matchAll(/<a href="(\/producto\/[^"]+)">/g)]
+      .map((match) => match[1])
+      .sort()
+    const expectedProductLinks = productsForCategory(publicProducts, category.slug, categoryIndex.getDescendantSlugs)
+      .map(productPath)
+      .sort()
+    assert.deepEqual(staticProductLinks, expectedProductLinks, `El HTML estático de ${category.slug} debe enumerar los mismos productos descendientes que el catálogo interactivo.`)
+  }
   assert.equal(verifySeoHtml(addedProductHtml, {
     title: 'HTML E2E PRODUCTO AÑADIDO',
     description: 'Metadescripción ficticia del producto añadido.',
@@ -223,37 +252,155 @@ try {
   const categoryPaths = [...sitemap.matchAll(/<loc>https?:\/\/[^<]+(\/categoria\/[^<]+)<\/loc>/g)]
     .map((match) => match[1])
   assert.equal(categoryPaths.length, 24, 'El sitemap debe conservar las 24 URLs públicas de categoría.')
+  const categoryRecords = (await db.collection('categories').get()).docs.map((doc) => ({ slug: doc.id, ...doc.data() }))
   for (const path of categoryPaths) {
     await catalogPage.goto(`${BASE_URL}${path}`, { waitUntil: 'domcontentloaded' })
     try {
-      await catalogPage.locator('.category-page-content').waitFor({ timeout: 20000 })
+      await catalogPage.locator('.pc-drill').waitFor({ timeout: 20000 })
     } catch (error) {
-      throw new Error(`La apertura directa de ${path} no renderizó la categoría; URL final: ${catalogPage.url()}. ${error.message}`)
+      const pageState = await catalogPage.evaluate(() => ({
+        title: document.title,
+        text: document.body.innerText.slice(0, 1000),
+        catalog: document.querySelector('.catalog-page')?.outerHTML.slice(0, 1000) || '',
+      }))
+      throw new Error(`La apertura directa de ${path} no renderizó la categoría; URL final: ${catalogPage.url()}; estado: ${JSON.stringify(pageState)}; consola: ${JSON.stringify(browserDiagnostics)}. ${error.message}`)
     }
     assert.equal(new URL(catalogPage.url()).pathname, path, `La apertura directa de ${path} no debe redirigir antes de hidratar el catálogo.`)
+    const slug = decodeURIComponent(path.split('/').filter(Boolean).at(-1))
+    const category = categoryRecords.find((item) => item.slug === slug)
+    assert.ok(category, `El fixture del emulador debe incluir ${slug}.`)
+    const expectedTitle = category.seo?.title || category.seoTitle || `${category.name} — Iluminación LED`
+    const expectedDescription = category.seo?.description
+      || category.seoDescription
+      || category.description
+      || category.tagline
+      || `Productos LED de ${category.name}: soluciones profesionales Boralba para tu proyecto de iluminación.`
+    const meta = await catalogPage.evaluate(() => ({
+      title: document.title,
+      description: document.querySelector('meta[name="description"]')?.content,
+      canonical: document.querySelector('link[rel="canonical"]')?.href,
+    }))
+    assert.ok(meta.title.startsWith(expectedTitle), `La ruta ${path} debe conservar su título SEO específico.`)
+    assert.equal(meta.description, expectedDescription, `La ruta ${path} debe conservar su metadescripción específica.`)
+    assert.equal(new URL(meta.canonical).pathname, path, `La ruta ${path} debe canonicalizarse a sí misma.`)
   }
-  await catalogPage.goto(`${BASE_URL}/categoria/tira-led/`, { waitUntil: 'domcontentloaded' })
-  await catalogPage.locator('.category-page-content').waitFor()
-  const categoryProductHrefs = (await catalogPage.locator('.subcategory-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
+  const childSlugs = new Map()
+  categoryRecords.forEach((category) => childSlugs.set(category.slug, categoryRecords.filter((item) => item.parent === category.slug).map((item) => item.slug)))
+  const families = new Set(categoryRecords
+    .filter((category) => category.parent === 'productos' || (categoryRecords.some((parent) => parent.slug === category.parent && parent.parent === 'productos' && childSlugs.get(category.slug)?.length)))
+    .map((category) => category.slug))
+  for (const slug of [...families]) {
+    const children = childSlugs.get(slug) || []
+    if (children.length && children.every((child) => families.has(child))) families.delete(slug)
+  }
+  for (const path of categoryPaths) {
+    const slug = decodeURIComponent(path.split('/').filter(Boolean).at(-1))
+    const ancestors = []
+    let current = categoryRecords.find((category) => category.slug === slug)
+    while (current) {
+      ancestors.unshift(current)
+      current = categoryRecords.find((category) => category.slug === current.parent)
+    }
+    const family = ancestors.find((item) => families.has(item.slug)) || ancestors[0]
+    const query = new URLSearchParams({ g: family.slug })
+    if (family.slug !== slug) query.set('c', slug)
+
+    await catalogPage.goto(`${BASE_URL}${path}`, { waitUntil: 'domcontentloaded' })
+    await catalogPage.locator('.pc-drill').waitFor()
+    const canonicalSnapshot = await catalogPage.locator('.pc-drill').evaluate((node) => ({
+      products: [...node.querySelectorAll('.pc-product-grid a[href^="/producto/"]')].map((anchor) => ({
+        href: anchor.getAttribute('href'),
+        image: anchor.querySelector('img')?.currentSrc || anchor.querySelector('img')?.getAttribute('src'),
+      })).sort((a, b) => a.href.localeCompare(b.href)),
+      activeFilters: [...node.querySelectorAll('.pc-chip.is-active')].map((chip) => chip.textContent.trim()).sort(),
+      selected: node.querySelector('.pc-drill-crumb .is-current')?.textContent.trim() || '',
+    }))
+    await catalogPage.goto(`${BASE_URL}/productos?${query}`, { waitUntil: 'domcontentloaded' })
+    await catalogPage.locator('.pc-drill').waitFor()
+    const filterSnapshot = await catalogPage.locator('.pc-drill').evaluate((node) => ({
+      products: [...node.querySelectorAll('.pc-product-grid a[href^="/producto/"]')].map((anchor) => ({
+        href: anchor.getAttribute('href'),
+        image: anchor.querySelector('img')?.currentSrc || anchor.querySelector('img')?.getAttribute('src'),
+      })).sort((a, b) => a.href.localeCompare(b.href)),
+      activeFilters: [...node.querySelectorAll('.pc-chip.is-active')].map((chip) => chip.textContent.trim()).sort(),
+      selected: node.querySelector('.pc-drill-crumb .is-current')?.textContent.trim() || '',
+    }))
+    assert.deepEqual(canonicalSnapshot, filterSnapshot, `La ruta ${path} y su filtro equivalente deben compartir productos, imágenes y filtros activos.`)
+    await catalogPage.waitForFunction((expected) => {
+      const href = document.querySelector('link[rel="canonical"]')?.href
+      return href && new URL(href).pathname === expected
+    }, path)
+  }
+
+  await catalogPage.goto(`${BASE_URL}/productos`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.pc-family').first().waitFor()
+  const familyLinks = await catalogPage.locator('.pc-family').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
+  assert.ok(familyLinks.length > 0 && familyLinks.every((href) => /^\/categoria\/[^/]+\/$/.test(href)), 'Los accesos internos de familia deben usar solo URLs canónicas de categoría.')
+  await catalogPage.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.home-family-card-link').first().waitFor()
+  const homeFamilyLinks = await catalogPage.locator('.home-family-card-link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
+  assert.ok(homeFamilyLinks.length > 0 && homeFamilyLinks.every((href) => /^\/categoria\/[^/]+\/$/.test(href)), 'Las tarjetas de familias de la página de inicio deben apuntar a las categorías canónicas.')
+
   await catalogPage.goto(`${BASE_URL}/productos?g=tira-led`, { waitUntil: 'domcontentloaded' })
-  await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').first().waitFor()
-  const filterProductHrefs = (await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
-  assert.deepEqual(categoryProductHrefs, filterProductHrefs, 'La categoría y el filtro equivalente deben mostrar los mismos productos.')
-  await catalogPage.waitForFunction(() => {
-    const href = document.querySelector('link[rel="canonical"]')?.href
-    return href && new URL(href).pathname === '/categoria/tira-led/'
-  })
-  await catalogPage.goto(`${BASE_URL}/categoria/cob-cri90/`, { waitUntil: 'domcontentloaded' })
-  await catalogPage.locator('.category-page-content').waitFor()
-  const leafProductHrefs = (await catalogPage.locator('.subcategory-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
+  await catalogPage.locator('.pc-products').waitFor()
+  const queryBeforeReload = catalogPage.url()
+  await catalogPage.reload({ waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.pc-products').waitFor()
+  assert.equal(catalogPage.url(), queryBeforeReload, 'Las URLs existentes con filtros deben seguir recargando sin cambios.')
   await catalogPage.goto(`${BASE_URL}/productos?g=tira-led&c=cob-cri90`, { waitUntil: 'domcontentloaded' })
-  await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').first().waitFor()
-  const deepFilterProductHrefs = (await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
-  assert.deepEqual(leafProductHrefs, deepFilterProductHrefs, 'La categoría final y su filtro correspondiente deben mostrar los mismos productos.')
-  await catalogPage.waitForFunction(() => {
-    const href = document.querySelector('link[rel="canonical"]')?.href
-    return href && new URL(href).pathname === '/categoria/cob-cri90/'
-  })
+  await catalogPage.locator('.pc-products').waitFor()
+  const nestedQueryBeforeReload = catalogPage.url()
+  await catalogPage.reload({ waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.pc-products').waitFor()
+  assert.equal(catalogPage.url(), nestedQueryBeforeReload, 'Las URLs existentes con g y c deben seguir recargando sin cambios.')
+  await catalogPage.goto(`${BASE_URL}/categoria/tira-led/`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.pc-products').waitFor()
+  await catalogPage.goto(`${BASE_URL}/categoria/cob-cri90/`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.pc-products').waitFor()
+  await catalogPage.goBack()
+  await catalogPage.locator('.pc-products').waitFor()
+  assert.equal(new URL(catalogPage.url()).pathname, '/categoria/tira-led/', 'Atrás debe restaurar la ruta canónica previa.')
+  await catalogPage.goForward()
+  await catalogPage.locator('.pc-products').waitFor()
+  assert.equal(new URL(catalogPage.url()).pathname, '/categoria/cob-cri90/', 'Adelante debe restaurar la ruta canónica siguiente.')
+
+  for (const [name, viewport] of [['desktop', { width: 1440, height: 1000 }], ['mobile', { width: 390, height: 844 }]]) {
+    await catalogPage.setViewportSize(viewport)
+    await catalogPage.goto(`${BASE_URL}/categoria/tira-led/`, { waitUntil: 'domcontentloaded' })
+    await catalogPage.locator('.pc-drill').waitFor()
+    assert.equal(await catalogPage.locator('.pc-product-grid').isVisible(), true, `El catálogo debe ser visible en viewport ${viewport.width}px.`)
+    await catalogPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await catalogPage.waitForTimeout(100)
+    const categoryScreenshot = await catalogPage.screenshot({ fullPage: true, animations: 'disabled' })
+    const categoryVisualState = await catalogPage.locator('.catalog-page').evaluate((node) => ({
+      text: node.innerText,
+      grid: getComputedStyle(node.querySelector('.pc-product-grid')).gridTemplateColumns,
+      products: [...node.querySelectorAll('.pc-product-grid a[href^="/producto/"]')].map((anchor) => ({
+        href: anchor.getAttribute('href'),
+        image: anchor.querySelector('img')?.currentSrc || anchor.querySelector('img')?.getAttribute('src'),
+      })),
+      activeFilters: [...node.querySelectorAll('.pc-chip.is-active')].map((chip) => chip.textContent.trim()),
+    }))
+    await catalogPage.goto(`${BASE_URL}/productos?g=tira-led`, { waitUntil: 'domcontentloaded' })
+    await catalogPage.locator('.pc-drill').waitFor()
+    await catalogPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await catalogPage.waitForTimeout(100)
+    const queryScreenshot = await catalogPage.screenshot({ fullPage: true, animations: 'disabled' })
+    await mkdir('artifacts/catalog-compare/after', { recursive: true })
+    await writeFile(`artifacts/catalog-compare/after/${name}-category.png`, categoryScreenshot)
+    await writeFile(`artifacts/catalog-compare/after/${name}-query.png`, queryScreenshot)
+    const queryVisualState = await catalogPage.locator('.catalog-page').evaluate((node) => ({
+      text: node.innerText,
+      grid: getComputedStyle(node.querySelector('.pc-product-grid')).gridTemplateColumns,
+      products: [...node.querySelectorAll('.pc-product-grid a[href^="/producto/"]')].map((anchor) => ({
+        href: anchor.getAttribute('href'),
+        image: anchor.querySelector('img')?.currentSrc || anchor.querySelector('img')?.getAttribute('src'),
+      })),
+      activeFilters: [...node.querySelectorAll('.pc-chip.is-active')].map((chip) => chip.textContent.trim()),
+    }))
+    assert.deepEqual(categoryVisualState, queryVisualState, `La ruta canónica y el filtro equivalente deben conservar el mismo contenido y layout en ${name}.`)
+  }
+
   await catalogPage.goto(`${BASE_URL}/productos?g=tira-led&q=COB`, { waitUntil: 'domcontentloaded' })
   await catalogPage.waitForFunction(() => {
     const href = document.querySelector('link[rel="canonical"]')?.href
