@@ -75,79 +75,310 @@ export function verifySeoHtml(html = '', fields = {}) {
   }
 }
 
-function compactPath(value) {
-  const seen = new Set()
-  return normalize(value).split(/[ ›|]+/).flatMap((part) => part.split(/\s+/)).filter((word) => {
-    const normalized = normalizedKey(word)
-    const key = normalized.length > 4 && normalized.endsWith('s') ? normalized.slice(0, -1) : normalized
-    if (!key || seen.has(key)) return false
-    seen.add(key)
-    return true
-  }).join(' ')
+const BRAND_SUFFIX = ' | Boralba Lighting'
+const TITLE_LIMIT = 60
+const DESCRIPTION_LIMIT = 160
+
+function tidyTechnicalText(value) {
+  return normalize(value)
+    .replace(/\bCRI\s*(80|90)\b/gi, 'CRI $1')
+    .replace(/(\d+(?:[.,]\d+)?)\s*W\s*\/\s*m\b/gi, '$1 W/m')
+    .replace(/(\d+(?:[.,]\d+)?)\s*V\b/gi, '$1 V')
+    .replace(/\bIP\s*(\d{2})\b/gi, 'IP$1')
+    .replace(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/gi, '$1 × $2')
+}
+
+function naturalLower(value) {
+  return firstSentence(value).toLocaleLowerCase('es')
+    .replace(/\bled\b/gi, 'LED')
+    .replace(/\bcob\b/gi, 'COB')
+    .replace(/\brgb\b/gi, 'RGB')
+    .replace(/\bcct\b/gi, 'CCT')
+    .replace(/\bcri\s*(80|90)\b/gi, 'CRI $1')
+    .replace(/\bip\s*(\d{2})\b/gi, 'IP$1')
+    .replace(/(\d+(?:[.,]\d+)?)\s*w\s*\/\s*m\b/gi, '$1 W/m')
+    .replace(/(\d+(?:[.,]\d+)?)\s*v\b/gi, '$1 V')
+}
+
+function productName(entity) {
+  return tidyTechnicalText(entity.name || entity.title)
+    .replace(/\bperfil(es)?\s+LED\s+empotrar\b/gi, (_, plural) => `Perfil${plural ? 'es' : ''} LED ${plural ? 'empotrables' : 'empotrable'}`)
+    .replace(/\bperfil(es)?\s+LED\s+superficie\b/gi, (_, plural) => `Perfil${plural ? 'es' : ''} LED de superficie`)
+    .replace(/\bperfil(es)?\s+LED\s+esquina\b/gi, (_, plural) => `Perfil${plural ? 'es' : ''} LED de esquina`)
+    .replace(/\bperfil(es)?\s+superficie\b/gi, (_, plural) => `Perfil${plural ? 'es' : ''} de superficie`)
+    .replace(/^tira\s+(?!LED\b)/i, 'Tira LED ')
+}
+
+function productSubject(name) {
+  const value = name.trim()
+  const lower = value.charAt(0).toLocaleLowerCase('es') + value.slice(1)
+  if (/^tira\b/i.test(value)) return `la ${lower}`
+  if (/^(perfil|panel|driver|ne[oó]n)\b/i.test(value)) return `el ${lower}`
+  if (/^(fuente|luminaria|l[aá]mpara)\b/i.test(value)) return `la ${lower}`
+  return `el ${lower}`
+}
+
+function categoryParts(value) {
+  return normalize(value).split(/\s*(?:›|\/|\|)\s*/).filter(Boolean)
+}
+
+function commonText(valuesByProduct) {
+  if (!valuesByProduct.length) return []
+  const [first, ...rest] = valuesByProduct
+  const restKeys = rest.map((values) => new Set(values.map(normalizedKey)))
+  return unique(first).filter((value) => restKeys.every((keys) => keys.has(normalizedKey(value))))
+}
+
+function textFacts(entity, field) {
+  const raw = Array.isArray(entity?.[field]) ? entity[field] : entity?.[field] ? [entity[field]] : []
+  return raw.map((item) => typeof item === 'string'
+    ? normalize(item)
+    : normalize([item?.title, item?.description].filter(Boolean).join(': '))).filter(Boolean)
+}
+
+function meaningfulTerms(value) {
+  return normalizedKey(value).normalize('NFD').replace(/\p{Diacritic}/gu, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((term) => term.length > 2)
+    .map((term) => term.replace(/s$/, ''))
+}
+
+function applicationRepeatsSubject(subject, application) {
+  const subjectTerms = meaningfulTerms(subject)
+  const applicationTerms = meaningfulTerms(application)
+  const overlap = applicationTerms.filter((term) => subjectTerms.includes(term)).length
+  return overlap >= Math.min(2, subjectTerms.length)
+}
+
+function commonMaterial(categoryProducts) {
+  if (!categoryProducts.length) return ''
+  const materials = categoryProducts.map((product) => {
+    const explicit = [product.material, product.materialName, product.specs]
+      .flat()
+      .filter(Boolean)
+      .map((item) => typeof item === 'string'
+        ? item
+        : /material/i.test(item?.label || item?.name || '')
+          ? [item.value, item.unit].filter(Boolean).join(' ')
+          : '')
+      .find((value) => /alumin(?:io|ium)/i.test(value))
+    return explicit ? 'aluminio' : ''
+  })
+  return materials.every(Boolean) ? 'aluminio' : ''
+}
+
+function profileDescriptor(parts) {
+  const value = normalizedKey(parts.at(-1) || '')
+  if (/colgante/.test(value)) return 'colgantes'
+  if (/empotrar|empotrable/.test(value)) return 'empotrables'
+  if (/superficie/.test(value)) return 'de superficie'
+  if (/esquina|angular/.test(value)) return 'de esquina'
+  if (/tecnico|técnico/.test(value)) return 'técnicos'
+  if (/flexible/.test(value)) return 'flexibles'
+  if (/sencillo/.test(value)) return 'sencillos'
+  if (/neon|neón/.test(value)) return 'para neón LED'
+  return ''
+}
+
+function categoryTitlePhrase(categoryLabel, entity, categoryProducts) {
+  const parts = categoryParts(categoryLabel || entity.name || entity.title)
+  const all = normalizedKey(parts.join(' '))
+  if (/perfil/.test(all)) {
+    const material = /aluminio/.test(all) || commonMaterial(categoryProducts) ? ' de aluminio' : ''
+    const descriptor = profileDescriptor(parts)
+    return `Perfiles${material}${descriptor ? ` ${descriptor}` : ''}${descriptor === 'colgantes' ? ' para LED' : ' para LED'}`
+  }
+  if (/panel/.test(all) && /flexible/.test(all)) return 'Paneles LED flexibles'
+  if (/tira|neon|neón/.test(all)) {
+    const voltage = all.match(/\b(12|24|48|220)\s*v\b/)?.[1]
+    const hasCob = /\bcob\b/.test(all)
+    const hasRgb = /\brgb\b/.test(all)
+    const hasCct = /\bcct\b/.test(all)
+    const cri = all.match(/\bcri\s*(80|90)\b/)?.[1]
+    const neon = /neon|neón|flex/.test(all)
+    const details = [
+      hasCob ? 'COB' : '',
+      hasRgb ? 'RGB' : '',
+      hasCct ? 'CCT' : '',
+      cri ? `CRI ${cri}` : '',
+      neon ? 'de neón' : '',
+      voltage ? `de ${voltage} V` : '',
+    ].filter(Boolean)
+    return `Tiras LED${details.length ? ` ${details.join(' ')}` : ''}`
+  }
+  return tidyTechnicalText(parts.at(-1) || entity.name || entity.title)
 }
 
 function titleWithBrand(value) {
-  const suffix = ' | Boralba Lighting'
-  const maximum = 60 - suffix.length
+  const suffix = BRAND_SUFFIX
+  const maximum = TITLE_LIMIT - suffix.length
   const words = normalize(value).split(/\s+/)
-  let title = ''
-  for (const word of words) {
-    const candidate = title ? `${title} ${word}` : word
-    if (candidate.length > maximum) break
-    title = candidate
-  }
-  return `${title || normalize(value).slice(0, maximum).trim()}${suffix}`
+  while (words.join(' ').length > maximum && words.length > 1) words.pop()
+  while (/^(?:de|del|para|con|y|e|o|CRI|IP)$/i.test(words.at(-1) || '') && words.length > 1) words.pop()
+  if (words.join(' ').length > maximum) words.splice(0, words.length, 'Iluminación', 'LED')
+  return `${words.join(' ') || 'Iluminación LED'}${suffix}`
 }
 
-const firstSentence = (value) => normalize(value).split(/(?<=[.!?])\s+/)[0].replace(/[.!?]+$/, '')
+function firstSentence(value) {
+  const first = normalize(value).split(/(?<=[.!?])\s+/)[0] || ''
+  return first.replace(/[.!?…]+$/, '').trim()
+}
+
+function specEntries(entity) {
+  return (Array.isArray(entity.specs) ? entity.specs : []).map((spec) => ({
+    label: normalize(spec?.label || spec?.name),
+    value: normalize([spec?.value, spec?.unit].filter(Boolean).join(' ')),
+  })).filter((spec) => spec.label && spec.value)
+}
+
+function productTitlePhrase(entity) {
+  const name = productName(entity)
+  let phrase = name
+  for (const { label, value } of specEntries(entity)) {
+    let detail = ''
+    if (/potencia/i.test(label)) detail = tidyTechnicalText(value)
+    else if (/tensi[oó]n|voltaje/i.test(label)) detail = tidyTechnicalText(value)
+    else if (/\bcri\b|reproducci[oó]n crom[aá]tica/i.test(label)) detail = `CRI ${value.replace(/\D/g, '')}`
+    else if (/\bip\b|protecci[oó]n/i.test(label)) detail = `IP${value.replace(/\D/g, '')}`
+    else if (/material/i.test(label) && /alumin(?:io|ium)/i.test(value)) detail = 'de aluminio'
+    if (!detail || normalizedKey(name).includes(normalizedKey(detail.replace(/^de\s+/i, '')))) continue
+    const candidate = `${phrase} ${detail}`
+    if (candidate.length <= TITLE_LIMIT - BRAND_SUFFIX.length) phrase = candidate
+  }
+  return phrase
+}
+
+function specificationPhrase(entity, name) {
+  const nameKey = normalizedKey(name)
+  const candidates = specEntries(entity).map(({ label, value }) => {
+    const cleanValue = tidyTechnicalText(value)
+    if (nameKey.includes(normalizedKey(cleanValue))) return ''
+    if (/material/i.test(label)) return `de ${cleanValue.toLocaleLowerCase('es')}`
+    if (/potencia/i.test(label)) return `con potencia de ${cleanValue}`
+    if (/tensi[oó]n|voltaje/i.test(label)) return `con alimentación a ${cleanValue}`
+    if (/\bcri\b|reproducci[oó]n crom[aá]tica/i.test(label)) return `con ${cleanValue.match(/\bCRI/i) ? cleanValue : `CRI ${cleanValue}`}`
+    if (/\bip\b|protecci[oó]n/i.test(label)) return `con protección ${tidyTechnicalText(cleanValue)}`
+    if (/dimensi[oó]n|medida/i.test(label)) return `con dimensiones de ${cleanValue}`
+    return `con ${label.toLocaleLowerCase('es')} ${cleanValue}`
+  }).filter(Boolean)
+  return unique(candidates).slice(0, 2)
+}
+
+function audienceFor(value) {
+  if (/perfil/.test(normalizedKey(value))) return 'instaladores, arquitectos e interioristas'
+  if (/tira|neon|neón/.test(normalizedKey(value))) return 'instaladores y almacenes eléctricos'
+  if (/panel/.test(normalizedKey(value))) return 'instaladores, interioristas e ingenierías'
+  return 'instaladores y profesionales de iluminación'
+}
+
+function categoryApplication(parts, commonApplications) {
+  if (commonApplications.length) return firstSentence(commonApplications[0]).toLocaleLowerCase('es')
+  const value = normalizedKey(parts.join(' '))
+  if (/perfil/.test(value) && /colgante/.test(value)) return 'iluminación suspendida con tiras LED'
+  if (/perfil/.test(value) && /empotrar/.test(value)) return 'iluminación integrada'
+  if (/perfil/.test(value) && /superficie/.test(value)) return 'instalaciones sin empotrar'
+  if (/perfil/.test(value) && /esquina|angular/.test(value)) return 'remates y esquinas de iluminación'
+  if (/panel/.test(value) && /flexible/.test(value)) return 'proyectos de iluminación profesional'
+  if (/neon|neón/.test(value)) return 'proyectos de iluminación'
+  if (/tira/.test(value)) return 'proyectos de iluminación'
+  return 'proyectos de iluminación profesional'
+}
+
+function boundedDescription(primary, audience) {
+  const candidates = [
+    `${primary} Encuentra soluciones para ${audience}.`,
+    `${primary} Explora opciones para ${audience}.`,
+    primary,
+  ]
+  return candidates.find((candidate) => candidate.length <= DESCRIPTION_LIMIT)
+    || 'Descubre soluciones de iluminación profesional para instaladores.'
+}
+
+function productDescription(entity, name, categoryLabel) {
+  const rawApplication = textFacts(entity, 'applications')[0]
+  const application = applicationRepeatsSubject(name, rawApplication) ? '' : rawApplication
+  const feature = [...textFacts(entity, 'features'), ...textFacts(entity, 'advantages')]
+    .find((value) => !normalizedKey(name).includes(normalizedKey(value)))
+  const details = specificationPhrase(entity, name)
+  const category = categoryParts(categoryLabel || entity.categoryName || entity.category).at(-1)
+  const subject = name || 'Solución de iluminación LED'
+  const audience = audienceFor(categoryLabel || category || name)
+  const makePrimary = (specCount, useApplication, useFeature) => {
+    const selectedDetails = details.slice(0, specCount)
+    const detailText = selectedDetails.length === 2
+      ? ` ${selectedDetails[0]} y ${selectedDetails[1].replace(/^con\s+/i, '')}`
+      : selectedDetails.length === 1 ? ` ${selectedDetails[0]}` : ''
+    const use = useApplication
+      ? naturalLower(application || '')
+      : 'proyectos de iluminación profesional'
+    const featureText = useFeature && feature ? `, con ${naturalLower(feature)}` : ''
+    return `Descubre ${productSubject(subject)}${detailText} para ${use}${featureText}.`
+  }
+  for (const [specCount, useApplication, useFeature] of [[2, true, true], [2, true, false], [1, true, false], [0, true, false], [1, false, false], [0, false, false]]) {
+    const primary = makePrimary(specCount, useApplication, useFeature)
+    const description = boundedDescription(primary, audience)
+    if (description.length <= DESCRIPTION_LIMIT) return description
+  }
+  return boundedDescription(`Descubre ${subject} para proyectos de iluminación profesional.`, audience)
+}
 
 export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabel = '', categoryProducts = [] }) {
   const name = normalize(entity.name || entity.title)
   if (!name || !['product', 'category'].includes(type)) return []
   const category = normalize(categoryLabel || entity.categoryName || entity.category || name)
-  const evidenceSources = type === 'category' ? [entity, ...categoryProducts] : [entity]
-  const sourceEvidence = evidenceSources.map(productTechnicalEvidence)
-  const technical = {
-    specs: unique(sourceEvidence.flatMap((item) => item.specs)).slice(0, 3),
-    applications: unique(sourceEvidence.flatMap((item) => item.applications)).slice(0, 2),
-    advantages: unique(sourceEvidence.flatMap((item) => item.advantages)).slice(0, 2),
-  }
+  const sharedApplications = commonText([
+    ...categoryProducts.map((product) => textFacts(product, 'applications')),
+  ])
+  const sharedFeatures = commonText([
+    ...categoryProducts.map((product) => [...textFacts(product, 'features'), ...textFacts(product, 'advantages')]),
+  ])
   const proposal = []
 
   if (!fields.title) {
-    const hierarchy = type === 'category' ? compactPath(category) : compactPath(`${name} ${category}`)
-    const title = titleWithBrand(hierarchy)
+    const title = titleWithBrand(type === 'category'
+      ? categoryTitlePhrase(category, entity, categoryProducts)
+      : productTitlePhrase(entity))
     proposal.push({
       key: 'title',
       label: 'Título SEO',
       current: '(sin título específico)',
       recommended: title,
       reason: type === 'category'
-        ? 'Incluye la jerarquía completa de familias y subfamilias y atributos confirmados en los productos de la categoría.'
-        : 'Combina el nombre del producto, su familia completa y características documentadas, sin inventar prestaciones.',
+        ? 'Redacta la familia con una denominación natural y solo incorpora materiales verificados como comunes a la categoría.'
+        : 'Conserva el nombre del producto y mejora su lectura sin añadir características no documentadas.',
       benefit: 'Ayuda a instaladores, almacenes eléctricos y prescriptores a reconocer si esta página responde a su búsqueda.',
     })
   }
 
   if (!fields.description) {
-    const editorial = firstSentence(entity.description || entity.tagline)
-    const subject = type === 'category' ? compactPath(category) : name
-    const subjectKey = normalizedKey(subject)
-    const facts = unique([...technical.specs, ...technical.applications, ...technical.advantages])
-      .filter((fact) => {
-        const value = fact.includes(':') ? fact.slice(fact.indexOf(':') + 1).trim() : fact
-        return value && !subjectKey.includes(normalizedKey(value))
-      })
-      .slice(0, 3)
-    const detail = [editorial, ...facts].filter(Boolean).join('. ')
-    const text = `${subject}${detail ? `: ${detail}` : ': consulta productos y soluciones para proyectos profesionales'}. Soluciones para instaladores y profesionales de iluminación.`
-    const description = text.length <= 160 ? text : `${text.slice(0, 157).replace(/\s+\S*$/, '')}…`
+    let description
+    if (type === 'category') {
+      const parts = categoryParts(category)
+      const subject = categoryTitlePhrase(category, entity, categoryProducts)
+        .replace(/\s+para LED$/i, '')
+      const naturalSubject = naturalLower(subject)
+      const application = categoryApplication(parts, [
+        ...textFacts(entity, 'applications'),
+        ...sharedApplications,
+      ])
+      const selectedApplication = applicationRepeatsSubject(subject, application)
+        ? 'proyectos de iluminación profesional'
+        : application
+      const feature = [...textFacts(entity, 'features'), ...sharedFeatures]
+        .find((value) => !/\d|mm\b|w\/m\b|\b\d+\s*v\b/i.test(value))
+      const primary = `Descubre ${naturalSubject} para ${naturalLower(selectedApplication)}${feature ? `, con ${naturalLower(feature)}` : ''}.`
+      description = boundedDescription(primary, audienceFor(subject))
+    } else {
+      description = productDescription(entity, productName(entity), category)
+    }
     proposal.push({
       key: 'description',
       label: 'Metadescripción',
       current: '(sin descripción específica)',
       recommended: description,
-      reason: 'Resume descripción, especificaciones, aplicaciones y ventajas que constan en el catálogo, sin usar datos de búsqueda no confirmados.',
+      reason: type === 'category'
+        ? 'Usa el propósito de la familia y solo características expresamente compartidas por sus productos, sin mezclar especificaciones individuales.'
+        : 'Convierte especificaciones reales del producto en una frase comercial completa y las relaciona con sus aplicaciones documentadas.',
       benefit: 'Aclara la utilidad de la página y su orientación profesional antes de que el cliente potencial la visite.',
     })
   }
