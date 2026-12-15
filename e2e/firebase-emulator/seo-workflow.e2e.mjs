@@ -109,7 +109,7 @@ async function assertPublishedDataAndStaticHtml() {
   const products = await db.collection('products').get()
   const categories = await db.collection('categories').get()
   assert.equal(products.size, 7, 'La base de pruebas contiene solo los siete productos ficticios sembrados.')
-  assert.equal(categories.size, 22, 'El análisis masivo debe incluir las 22 categorías ficticias.')
+  assert.equal(categories.size, 24, 'El análisis masivo debe incluir las 24 categorías ficticias que conservan las URLs públicas.')
 
   const product = (await productRef('test-cob-8w').get()).data()
   assert.equal(product.seo.title, 'TEST SEO APROBADO COB')
@@ -145,6 +145,17 @@ async function assertPublishedDataAndStaticHtml() {
     SITE_URL: BASE_URL,
     SITEMAP_SYNC_CATALOG: 'true',
   }
+  await productRef('e2e-added-product').set({
+    id: 'e2e-added-product',
+    name: 'Producto ficticio añadido durante E2E',
+    ref: 'E2E-ADD',
+    category: 'cob-cri90',
+    published: true,
+    description: 'Producto de prueba aislado para validar la regeneración diaria.',
+    seo: { title: 'HTML E2E PRODUCTO AÑADIDO', description: 'Metadescripción ficticia del producto añadido.' },
+  })
+  assert.equal((await db.collection('products').get()).size, 8)
+
   const generator = spawn(process.execPath, ['scripts/generate-static-routes.mjs'], { cwd: root, env: buildEnv, stdio: 'inherit' })
   const exitCode = await new Promise((resolve, reject) => {
     generator.once('error', reject)
@@ -154,6 +165,8 @@ async function assertPublishedDataAndStaticHtml() {
 
   const productHtml = await readFile('dist/producto/test-cob-8w/tira-cob-8-w-m-24-v-cri90/index.html', 'utf8')
   const categoryHtml = await readFile('dist/categoria/cob-cri90/index.html', 'utf8')
+  const familyHtml = await readFile('dist/categoria/tira-led/index.html', 'utf8')
+  const addedProductHtml = await readFile('dist/producto/e2e-added-product/producto-ficticio-anadido-durante-e2e/index.html', 'utf8')
   assert.equal(verifySeoHtml(productHtml, {
     title: 'TEST SEO APROBADO COB',
     description: 'Fixture de tira COB para validar propuestas con atributos declarados.',
@@ -162,7 +175,35 @@ async function assertPublishedDataAndStaticHtml() {
     title: 'TEST SEO CATEGORIA APROBADA',
     description: 'Fixture local de pruebas para Tiras COB CRI90. No representa una ficha comercial.',
   }).verified, true, 'El HTML generado de la categoría debe reflejar el título aprobado y conservar su descripción.')
+  assert.ok(categoryHtml.includes(`<link rel="canonical" href="${BASE_URL}/categoria/cob-cri90/">`))
+  assert.ok(categoryHtml.includes('/producto/test-cob-8w/tira-cob-8-w-m-24-v-cri90/'), 'La categoría debe enlazar a su producto directo.')
   assert.ok(productHtml.includes(`<link rel="canonical" href="${BASE_URL}/producto/test-cob-8w/`))
+  assert.ok(familyHtml.includes('<a href="/categoria/tira-led-24v/">Tiras LED 24 V</a>'), 'El HTML de la categoría raíz debe enlazar a subcategorías.')
+  assert.ok(familyHtml.includes('/producto/e2e-added-product/producto-ficticio-anadido-durante-e2e/'), 'La categoría raíz debe incluir enlaces a todos los productos descendientes, sin límite arbitrario.')
+  assert.equal(verifySeoHtml(addedProductHtml, {
+    title: 'HTML E2E PRODUCTO AÑADIDO',
+    description: 'Metadescripción ficticia del producto añadido.',
+  }).verified, true)
+
+  const categoryBeforeFailure = categoryHtml
+  const failedSync = spawn(process.execPath, ['scripts/generate-static-routes.mjs'], {
+    cwd: root,
+    env: {
+      ...process.env,
+      VITE_FIREBASE_PROJECT_ID: PROJECT_ID,
+      VITE_FIREBASE_API_KEY: '',
+      VITE_USE_FIREBASE_EMULATORS: 'false',
+      SITE_URL: BASE_URL,
+      SITEMAP_SYNC_CATALOG: 'true',
+    },
+    stdio: 'ignore',
+  })
+  const failedSyncCode = await new Promise((resolve, reject) => {
+    failedSync.once('error', reject)
+    failedSync.once('exit', resolve)
+  })
+  assert.notEqual(failedSyncCode, 0, 'Un fallo de sincronización debe detener el generador y la publicación.')
+  assert.equal(await readFile('dist/categoria/cob-cri90/index.html', 'utf8'), categoryBeforeFailure, 'El fallo de sincronización no debe sobrescribir el HTML válido existente.')
 }
 
 try {
@@ -174,6 +215,51 @@ try {
   })
   await waitForDevServer()
   browser = await chromium.launch({ headless: true })
+
+  const catalogContext = await browser.newContext()
+  const catalogPage = await catalogContext.newPage()
+  observePage(catalogPage, 'catalogo')
+  const sitemap = await readFile('public/sitemap.xml', 'utf8')
+  const categoryPaths = [...sitemap.matchAll(/<loc>https?:\/\/[^<]+(\/categoria\/[^<]+)<\/loc>/g)]
+    .map((match) => match[1])
+  assert.equal(categoryPaths.length, 24, 'El sitemap debe conservar las 24 URLs públicas de categoría.')
+  for (const path of categoryPaths) {
+    await catalogPage.goto(`${BASE_URL}${path}`, { waitUntil: 'domcontentloaded' })
+    try {
+      await catalogPage.locator('.category-page-content').waitFor({ timeout: 20000 })
+    } catch (error) {
+      throw new Error(`La apertura directa de ${path} no renderizó la categoría; URL final: ${catalogPage.url()}. ${error.message}`)
+    }
+    assert.equal(new URL(catalogPage.url()).pathname, path, `La apertura directa de ${path} no debe redirigir antes de hidratar el catálogo.`)
+  }
+  await catalogPage.goto(`${BASE_URL}/categoria/tira-led/`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.category-page-content').waitFor()
+  const categoryProductHrefs = (await catalogPage.locator('.subcategory-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
+  await catalogPage.goto(`${BASE_URL}/productos?g=tira-led`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').first().waitFor()
+  const filterProductHrefs = (await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
+  assert.deepEqual(categoryProductHrefs, filterProductHrefs, 'La categoría y el filtro equivalente deben mostrar los mismos productos.')
+  await catalogPage.waitForFunction(() => {
+    const href = document.querySelector('link[rel="canonical"]')?.href
+    return href && new URL(href).pathname === '/categoria/tira-led/'
+  })
+  await catalogPage.goto(`${BASE_URL}/categoria/cob-cri90/`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.category-page-content').waitFor()
+  const leafProductHrefs = (await catalogPage.locator('.subcategory-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
+  await catalogPage.goto(`${BASE_URL}/productos?g=tira-led&c=cob-cri90`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').first().waitFor()
+  const deepFilterProductHrefs = (await catalogPage.locator('.pc-product-grid a[href^="/producto/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).sort()
+  assert.deepEqual(leafProductHrefs, deepFilterProductHrefs, 'La categoría final y su filtro correspondiente deben mostrar los mismos productos.')
+  await catalogPage.waitForFunction(() => {
+    const href = document.querySelector('link[rel="canonical"]')?.href
+    return href && new URL(href).pathname === '/categoria/cob-cri90/'
+  })
+  await catalogPage.goto(`${BASE_URL}/productos?g=tira-led&q=COB`, { waitUntil: 'domcontentloaded' })
+  await catalogPage.waitForFunction(() => {
+    const href = document.querySelector('link[rel="canonical"]')?.href
+    return href && new URL(href).pathname === '/productos/'
+  })
+  await catalogContext.close()
 
   let context = await browser.newContext()
   let page = await context.newPage()
@@ -246,9 +332,9 @@ try {
   await publishApprovedItems(page)
 
   await page.locator('.seo-editor-toolbar').first().locator('select').first().selectOption('category')
-  await page.getByRole('button', { name: /^Analizar todas las categorías \(22\)$/ }).click()
-  await page.getByText(/22 elemento\(s\) pendiente\(s\) analizado\(s\)/).waitFor({ timeout: 30000 })
-  assert.equal(await page.locator('.seo-review-item').count(), 22)
+  await page.getByRole('button', { name: /^Analizar todas las categorías \(24\)$/ }).click()
+  await page.getByText(/24 elemento\(s\) pendiente\(s\) analizado\(s\)/).waitFor({ timeout: 30000 })
+  assert.equal(await page.locator('.seo-review-item').count(), 24)
   await page.getByRole('button', { name: 'Rechazar todas', exact: true }).click()
   await page.getByText(/Nada se ha publicado\./).waitFor()
   const categoryArticle = page.locator('.seo-review-item').filter({ hasText: 'Tiras COB CRI90' }).first()
@@ -271,7 +357,7 @@ try {
   await page.getByRole('cell', { name: 'category · cob-cri90' }).waitFor({ timeout: 10000 })
   assert.ok(await page.locator('.admin-table tbody tr').count() >= 2, 'El historial debe mostrar los elementos ficticios publicados.')
   console.log(`Diagnóstico del navegador local: ${JSON.stringify(browserDiagnostics)}`)
-  console.log('E2E SEO Emulator aprobado: productos/categorías, 22 categorías, decisiones persistentes, publicación selectiva y HTML verificado.')
+  console.log('E2E SEO Emulator aprobado: productos/categorías, 24 rutas, decisiones persistentes, publicación selectiva y HTML verificado.')
 
   await context.close()
 } finally {

@@ -67,11 +67,13 @@ $env:VITE_FIREBASE_PROJECT_ID = "demo-boralba-seo-optimization"
 & "$env:LOCALAPPDATA\Temp\opencode\boralba-seo-emulator\node_modules\.bin\firebase.cmd" emulators:exec --project demo-boralba-seo-optimization --config e2e/firebase-emulator/firebase.json --only auth,firestore "node e2e/firebase-emulator/seo-workflow.e2e.mjs"
 ```
 
-El E2E vuelve a sembrar un catálogo completamente ficticio, comprueba los 22
-análisis de categoría, las decisiones al cambiar de sesión, que la aprobación
-no escriba el catálogo y que solo los campos aprobados se guarden. Finalmente
-genera las páginas estáticas de los fixtures desde el endpoint REST del
-emulador (`127.0.0.1`) y verifica title, metadescripción y canonical local.
+El E2E vuelve a sembrar 24 categorías y productos completamente ficticios.
+Comprueba aperturas directas de las 24 rutas, equivalencia entre categoría y
+filtro, decisiones al cambiar de sesión, que la aprobación no escriba el
+catálogo y que solo los campos aprobados se guarden. Finalmente genera las
+páginas estáticas desde el endpoint REST del emulador (`127.0.0.1`), verifica
+title, metadescripción, canonical local y enlaces internos, y simula un fallo
+de sincronización para confirmar que no se sobrescribe el HTML válido.
 `public/sitemap.xml` no se regenera y no se cambia.
 
 ## Reglas de seguridad para pruebas

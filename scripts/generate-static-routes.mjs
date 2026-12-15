@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { productPath } from '../src/domain/catalog/slug.js'
+import { buildCategoryIndex, productsForCategory } from '../src/domain/catalog/categoryTree.js'
 
 async function loadLocalEnv() {
   try {
@@ -117,15 +118,35 @@ for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
 let products = []
 let categories = []
 if (syncCatalog) {
-  try {
-    for (const route of await publicCategoryRoutes()) publicRoutes.add(normalizePublicRoute(route))
-    ;[products, categories] = await Promise.all([publicEntities('products'), publicEntities('categories')])
-    if (useFirebaseEmulators) {
-      for (const product of products) publicRoutes.add(normalizePublicRoute(productPath(product)))
-    }
-  } catch (error) {
-    console.warn(`Metadatos estáticos: no se pudieron consultar entidades (${error.message}).`)
+  for (const route of await publicCategoryRoutes()) publicRoutes.add(normalizePublicRoute(route))
+  ;[products, categories] = await Promise.all([publicEntities('products'), publicEntities('categories')])
+  if (!categories.length) {
+    throw new Error('Publicación estática detenida: la sincronización solicitada devolvió cero categorías.')
   }
+  if (!products.length) {
+    throw new Error('Publicación estática detenida: la sincronización solicitada devolvió cero productos.')
+  }
+  const categoryRoutes = [...publicRoutes].filter((route) => route.startsWith('/categoria/'))
+  const categorySlugs = new Set(categories.map((category) => category.slug))
+  const missingCategories = categoryRoutes.filter((route) => !categorySlugs.has(decodeURIComponent(route.split('/')[2] || '')))
+  if (missingCategories.length) {
+    throw new Error(`Publicación estática detenida: faltan categorías para rutas públicas: ${missingCategories.join(', ')}`)
+  }
+  if (useFirebaseEmulators) {
+    for (const route of publicRoutes) {
+      if (route.startsWith('/producto/')) publicRoutes.delete(route)
+    }
+    for (const product of products) publicRoutes.add(normalizePublicRoute(productPath(product)))
+  }
+  const productRoutes = [...publicRoutes].filter((route) => route.startsWith('/producto/'))
+  const productIds = new Set(products.map((product) => product.id))
+  const missingProducts = productRoutes.filter((route) => !productIds.has(decodeURIComponent(route.split('/')[2] || '')))
+  if (missingProducts.length) {
+    throw new Error(`Publicación estática detenida: faltan productos para rutas públicas: ${missingProducts.join(', ')}`)
+  }
+}
+if (!syncCatalog && [...publicRoutes].some((route) => route.startsWith('/categoria/') || route.startsWith('/producto/'))) {
+  throw new Error('Publicación estática detenida: las rutas de catálogo requieren una sincronización completa; no se generará HTML genérico.')
 }
 
 const escapeHtml = (value) => String(value ?? '')
@@ -144,10 +165,12 @@ const routeMetadata = (route) => {
       return { title: `${label} — Producto LED`, description: `Ficha técnica de ${label}: especificaciones, aplicaciones y soluciones profesionales de iluminación LED Boralba.`, noindex: false }
     }
     const seo = product.seo || {}
+    const canonical = seo.canonical || ''
     return {
-      title: seo.title || `${product.name || 'Producto'}${product.ref ? ` ${product.ref}` : ''} — Producto LED`,
-      description: seo.description || product.description || `Ficha técnica de ${product.name || 'producto'}: especificaciones, aplicaciones y soluciones compatibles Boralba Lighting.`,
+      title: seo.title || product.seoTitle || `${product.name || 'Producto'}${product.ref ? ` ${product.ref}` : ''} — Producto LED`,
+      description: seo.description || product.seoDescription || product.description || `Ficha técnica de ${product.name || 'producto'}: especificaciones, aplicaciones y soluciones compatibles Boralba Lighting.`,
       noindex: Boolean(seo.noindex || product.noindex || product.published === false),
+      canonical,
     }
   }
   const categoryMatch = route.match(/^\/categoria\/([^/]+)/)
@@ -159,9 +182,10 @@ const routeMetadata = (route) => {
     }
     const seo = category.seo || {}
     return {
-      title: seo.title || `${category.name || 'Categoría'} — Iluminación LED`,
-      description: seo.description || category.tagline || category.description || `Productos LED de ${category.name || 'esta categoría'}: soluciones profesionales Boralba para tu proyecto de iluminación.`,
+      title: seo.title || category.seoTitle || `${category.name || 'Categoría'} — Iluminación LED`,
+      description: seo.description || category.seoDescription || category.tagline || category.description || `Productos LED de ${category.name || 'esta categoría'}: soluciones profesionales Boralba para tu proyecto de iluminación.`,
       noindex: Boolean(seo.noindex || category.noindex),
+      canonical: seo.canonical || '',
     }
   }
   const projectMatch = route.match(/^\/proyectos\/[^/]+\/([^/]+)/)
@@ -190,7 +214,10 @@ const routeMetadata = (route) => {
 function renderStaticHead(html, route) {
   const metadata = routeMetadata(route)
   if (!metadata) return html
-  const canonical = `${process.env.SITE_URL || 'https://boralba.es'}${route === '/' ? '/' : route.endsWith('/') ? route : `${route}/`}`
+  const siteUrl = (process.env.SITE_URL || 'https://boralba.es').replace(/\/+$/, '')
+  const canonicalUrl = new URL(metadata.canonical || route, `${siteUrl}/`)
+  canonicalUrl.pathname = `${canonicalUrl.pathname.replace(/\/+$/, '')}/`
+  const canonical = canonicalUrl.toString()
   const tags = [
     `<title>${escapeHtml(metadata.title)}</title>`,
     `<meta name="description" content="${escapeHtml(metadata.description)}">`,
@@ -244,8 +271,8 @@ function renderStaticContent(route) {
       const label = humanize(normalizedRoute.split('/').filter(Boolean).at(-1) || productMatch[1])
       return `<main><h1>${escapeHtml(label)}</h1><p>Consulta las especificaciones, aplicaciones y documentación técnica de este producto LED profesional de Boralba Lighting.</p><p><a href="/productos/">Volver al catálogo de productos LED</a></p></main>`
     }
-    const description = product.description || product.seo?.description || `Ficha técnica de ${product.name || 'producto'} con especificaciones y soluciones profesionales de iluminación LED.`
-    return `<main><h1>${escapeHtml(product.name || 'Producto LED')}</h1><p>${escapeHtml(description)}</p>${product.ref ? `<p>Referencia: ${escapeHtml(product.ref)}</p>` : ''}<p>Consulta las especificaciones, aplicaciones y documentación técnica de este producto Boralba Lighting.</p><p><a href="/productos/">Volver al catálogo de productos LED</a></p></main>`
+    const description = product.seo?.content || product.seo?.description || product.description || `Ficha técnica de ${product.name || 'producto'} con especificaciones y soluciones profesionales de iluminación LED.`
+    return `<main><h1>${escapeHtml(product.seo?.h1 || product.name || 'Producto LED')}</h1><p>${escapeHtml(description)}</p>${product.ref ? `<p>Referencia: ${escapeHtml(product.ref)}</p>` : ''}<p>Consulta las especificaciones, aplicaciones y documentación técnica de este producto Boralba Lighting.</p><p><a href="/productos/">Volver al catálogo de productos LED</a></p></main>`
   }
 
   const categoryMatch = normalizedRoute.match(/^\/categoria\/([^/]+)/)
@@ -255,9 +282,14 @@ function renderStaticContent(route) {
       const label = humanize(decodeURIComponent(categoryMatch[1]))
       return `<main><h1>${escapeHtml(label)}</h1><p>Soluciones profesionales de iluminación LED para ${escapeHtml(label)}.</p><p><a href="/productos/">Ver todo el catálogo LED</a></p></main>`
     }
-    const categoryProducts = products.filter((product) => [product.category, ...(product.categories || [])].includes(category.slug)).slice(0, 30)
+    const index = buildCategoryIndex(categories)
+    const categoryProducts = productsForCategory(products, category.slug, index.getDescendantSlugs)
     const productLinks = categoryProducts.map((product) => `<li><a href="${productPath(product)}">${escapeHtml(product.name || product.id)}</a></li>`).join('')
-    return `<main><h1>${escapeHtml(category.name || 'Categoría de iluminación LED')}</h1>${category.tagline ? `<p>${escapeHtml(category.tagline)}</p>` : ''}${category.description ? `<p>${escapeHtml(category.description)}</p>` : ''}<h2>Productos de ${escapeHtml(category.name || 'esta categoría')}</h2>${productLinks ? `<ul>${productLinks}</ul>` : '<p>Consulta las soluciones LED disponibles en esta categoría.</p>'}<p><a href="/productos/">Ver todo el catálogo LED</a></p></main>`
+    const childLinks = index.getChildren(category.slug)
+      .map((child) => `<li><a href="/categoria/${encodeURIComponent(child.slug)}/">${escapeHtml(child.name || child.slug)}</a></li>`)
+      .join('')
+    const seoContent = category.seo?.content ? `<p>${escapeHtml(category.seo.content)}</p>` : ''
+    return `<main><h1>${escapeHtml(category.seo?.h1 || category.name || 'Categoría de iluminación LED')}</h1>${seoContent}${category.tagline ? `<p>${escapeHtml(category.tagline)}</p>` : ''}${category.description ? `<p>${escapeHtml(category.description)}</p>` : ''}${childLinks ? `<h2>Subcategorías de ${escapeHtml(category.name || 'esta categoría')}</h2><ul>${childLinks}</ul>` : ''}<h2>Productos de ${escapeHtml(category.name || 'esta categoría')}</h2>${productLinks ? `<ul>${productLinks}</ul>` : '<p>Consulta las soluciones LED disponibles en esta categoría.</p>'}<p><a href="/productos/">Ver todo el catálogo LED</a></p></main>`
   }
 
   const projectMatch = normalizedRoute.match(/^\/proyectos\/[^/]+\/([^/]+)$/)

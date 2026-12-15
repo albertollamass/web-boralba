@@ -162,6 +162,16 @@ try {
     }
     productRoutes = productRecords.map(({ id, slug }) => `/producto/${encodeURIComponent(id)}${slug ? `/${encodeURIComponent(slug)}` : ''}`)
     categoryRoutes = categoryRecords.map(({ slug }) => `/categoria/${encodeURIComponent(slug)}`)
+    const currentProductRoutes = new Set(productRoutes)
+    const currentCategoryRoutes = new Set(categoryRoutes)
+    const missingProductRoutes = previousProductRoutes.filter((route) => !currentProductRoutes.has(route))
+    const missingCategoryRoutes = previousCategoryRoutes.filter((route) => !currentCategoryRoutes.has(route))
+    if (missingProductRoutes.length) {
+      throw new Error(`El catálogo no conserva URLs de producto ya publicadas: ${missingProductRoutes.join(', ')}`)
+    }
+    if (missingCategoryRoutes.length) {
+      throw new Error(`El catálogo no conserva URLs de categoría ya publicadas: ${missingCategoryRoutes.join(', ')}`)
+    }
     const previousSet = new Set(previousProductRoutes)
     const currentSet = new Set(productRoutes)
     const added = productRoutes.filter((route) => !previousSet.has(route)).length

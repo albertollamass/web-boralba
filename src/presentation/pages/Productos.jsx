@@ -6,6 +6,8 @@ import { useSiteSettings } from '../../application/catalog/SiteSettingsContext'
 import { normalizeText, searchProducts } from '../../domain/search/search'
 import Seo from '../components/Seo'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import { categoryForCatalogFilter, productsForCategory } from '../../domain/catalog/categoryTree.js'
+import { seoFields } from '../../domain/site/seo.js'
 import '../styles/catalog.css'
 import { productPath } from '../../domain/catalog/slug'
 
@@ -102,7 +104,6 @@ export default function Productos({ analytics }) {
   const q = searchParams.get('q') || ''
   const g = searchParams.get('g') || ''
   const c = searchParams.get('c') || ''
-
   const [input, setInput] = useState(q)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const inputRef = useRef(null)
@@ -140,9 +141,8 @@ export default function Productos({ analytics }) {
   ), [categories, getDescendantSlugs])
 
   const productsIn = useMemo(() => (slug) => {
-    const set = descendantSets[slug] || new Set([slug])
-    return productsWithCategory.filter((product) => product.assignedCategories.some((assigned) => set.has(assigned)))
-  }, [productsWithCategory, descendantSets])
+    return productsForCategory(productsWithCategory, slug, getDescendantSlugs)
+  }, [productsWithCategory, getDescendantSlugs])
 
   /* Familias reales de administración (data-driven, se autocompleta al añadir categorías). */
   const familySlugs = useMemo(() => {
@@ -201,6 +201,22 @@ export default function Productos({ analytics }) {
   }, [family, rawDeep, descendantSets])
 
   const active = deep || family
+  const canonicalCategorySlug = !normalizeText(q) && g
+    ? categoryForCatalogFilter(categories, { familySlug: g, categorySlug: c })
+    : null
+  const matchedCanonicalCategory = canonicalCategorySlug ? getCategory(canonicalCategorySlug) : null
+  const canonicalCategory = matchedCanonicalCategory
+    && matchedCanonicalCategory.published !== false
+    && matchedCanonicalCategory.noindex !== true
+    && matchedCanonicalCategory.seo?.noindex !== true
+    && (!c || deep?.slug === c || c === family?.slug)
+    && (!c ? rawFamily?.slug === family?.slug : true)
+    ? matchedCanonicalCategory
+    : null
+  const canonicalCategorySeo = canonicalCategory ? seoFields(canonicalCategory) : null
+  const categoryCanonicalUrl = canonicalCategory
+    ? canonicalCategorySeo.canonical || `/categoria/${canonicalCategory.slug}`
+    : ''
 
   const isSearching = normalizeText(q).length > 0
 
@@ -425,8 +441,14 @@ export default function Productos({ analytics }) {
         jsonLd={breadcrumbJsonLd([
           { name: 'Home', url: canonicalFor('/') },
           { name: 'Productos', url: canonicalFor('/productos') },
-          ...(family ? [{ name: displayName(family), url: canonicalFor(`/productos?g=${family.slug}`) }] : []),
+          ...(canonicalCategory
+            ? [{
+              name: canonicalCategory.name,
+              url: categoryCanonicalUrl.startsWith('http') ? categoryCanonicalUrl : canonicalFor(categoryCanonicalUrl),
+            }]
+            : family ? [{ name: displayName(family), url: canonicalFor(`/productos?g=${family.slug}`) }] : []),
         ])}
+        seo={canonicalCategorySeo ? { ...canonicalCategorySeo, canonical: categoryCanonicalUrl } : null}
       />
 
       {/* ============ HERO ============ */}

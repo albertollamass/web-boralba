@@ -5,6 +5,7 @@ import Seo from '../components/Seo'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
 import { seoFields } from '../../domain/site/seo.js'
 import { productPath } from '../../domain/catalog/slug'
+import { productsForCategory } from '../../domain/catalog/categoryTree.js'
 
 function CategoryProductCard({ product, categoryName }) {
   return (
@@ -23,24 +24,20 @@ function CategoryProductCard({ product, categoryName }) {
 
 export default function Categoria() {
   const { slug } = useParams()
-  const { ROOT, getCategory, getChildren, getBreadcrumb, getDescendantSlugs, getLeafCategories } = useCategories()
-  const { products, hydrated } = useProducts()
+  const { getCategory, getChildren, getBreadcrumb, getDescendantSlugs, getLeafCategories, hydrated: categoriesHydrated } = useCategories()
+  const { products, hydrated: productsHydrated } = useProducts()
   const category = getCategory(slug)
 
+  if (!categoriesHydrated) {
+    return <main className="container section"><div className="empty-state" role="status"><h3>Cargando categorías...</h3></div></main>
+  }
   if (!category) return <Navigate to="/productos" replace />
 
   const children = getChildren(slug)
-  const isFamily = category.parent === ROOT.slug
   const trail = getBreadcrumb(slug)
-  const categorySlugs = new Set(getDescendantSlugs(slug))
-  const leaf = !isFamily
-  const productsInCategory = products.filter((product) => {
-    const assignedCategories = [product.category, ...(Array.isArray(product.categories) ? product.categories : [])].filter(Boolean)
-    return leaf
-      ? assignedCategories.includes(slug)
-      : assignedCategories.some((assignedCategory) => categorySlugs.has(assignedCategory))
-  })
-  const subCats = isFamily ? children : getLeafCategories().filter((item) => item.slug !== slug)
+  const productsInCategory = productsForCategory(products, slug, getDescendantSlugs)
+  const leaf = children.length === 0
+  const subCats = leaf ? getLeafCategories().filter((item) => item.slug !== slug) : []
   const categorySeo = seoFields(category)
 
   return (
@@ -70,7 +67,7 @@ export default function Categoria() {
       </div>
 
       <div className="container section category-page-content" style={{ paddingTop: 0 }}>
-        {isFamily && children.length > 0 && <>
+        {children.length > 0 && <>
           <div className="section-head left"><h3 style={{ marginBottom: 4 }}>Subcategorías</h3></div>
           <div className="grid grid-3">
             {children.map((child) => <Link key={child.slug} to={`/categoria/${child.slug}`} className="category-card"><img src={child.image || 'images/placeholder.svg'} alt={child.name} loading="lazy" /><div className="overlay"><h3>{child.name}</h3></div></Link>)}
@@ -78,13 +75,13 @@ export default function Categoria() {
           <div style={{ marginTop: 40 }} />
         </>}
 
-        {!isFamily && (!hydrated ? <div className="empty-state"><h3>Cargando productos...</h3></div> : <>
+        {!productsHydrated ? <div className="empty-state" role="status"><h3>Cargando productos...</h3></div> : <>
           <div className="section-head left category-products-heading">
-            <h3 style={{ marginBottom: 4 }}>{leaf ? `Productos en ${category.name}` : `Todos los productos de ${category.name}`}</h3>
+            <h3 style={{ marginBottom: 4 }}>Productos en {category.name}</h3>
             <span className="muted">{productsInCategory.length} producto{productsInCategory.length === 1 ? '' : 's'}</span>
           </div>
           {productsInCategory.length > 0 ? <div className="subcategory-product-grid">{productsInCategory.map((product) => <CategoryProductCard key={product.id} product={product} categoryName={category.name} />)}</div> : <div className="empty-state"><h3>Actualmente no hay productos disponibles en esta subcategoría.</h3><p>Consulta otra subcategoría o vuelve a explorar el catálogo.</p></div>}
-        </>)}
+        </>}
 
         {leaf && subCats.length > 0 && <div style={{ marginTop: 48 }}><div className="section-head left"><h3>Otras categorías</h3></div><div className="grid grid-3">{subCats.slice(0, 6).map((item) => <Link key={item.slug} to={`/categoria/${item.slug}`} className="category-card"><img src={item.image || 'images/placeholder.svg'} alt={item.name} loading="lazy" /><div className="overlay"><h3>{item.name}</h3></div></Link>)}</div></div>}
       </div>

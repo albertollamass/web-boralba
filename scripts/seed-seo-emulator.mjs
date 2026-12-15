@@ -42,6 +42,8 @@ const categories = [
   ['cri-90', 'Tiras CRI90', 'tira-led'],
   ['monocolor', 'Tiras monocolor', 'tira-led'],
   ['rgb-y-rgb-cob', 'Tiras RGB y RGB COB', 'tira-led'],
+  ['cri80', 'Tiras CRI 80', 'tira-led'],
+  ['cri90', 'Tiras CRI 90', 'tira-led'],
 ].map(([slug, name, parent]) => ({
   slug, name, parent, published: true,
   description: `Fixture local de pruebas para ${name}. No representa una ficha comercial.`,

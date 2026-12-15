@@ -54,3 +54,24 @@ export const buildCategoryIndex = (list) => {
 
   return { getCategory, getChildren, getBreadcrumb, getCategoryPathLabel, getLeafCategories, getDescendantSlugs, bySlug }
 }
+
+export function productsForCategory(products, slug, getDescendantSlugs) {
+  const includedSlugs = new Set(getDescendantSlugs(slug))
+  return (products || []).filter((product) => {
+    const assigned = product.assignedCategories || [
+      product.category,
+      ...(Array.isArray(product.categories) ? product.categories : []),
+    ]
+    return assigned.some((assignedSlug) => includedSlugs.has(assignedSlug))
+  })
+}
+
+export function categoryForCatalogFilter(categories, { familySlug = '', categorySlug = '', query = '' } = {}) {
+  if (!familySlug || String(query).trim()) return null
+
+  const index = buildCategoryIndex(categories)
+  if (!index.getCategory(familySlug)) return null
+  if (!categorySlug) return familySlug
+  if (!index.getCategory(categorySlug)) return null
+  return index.getDescendantSlugs(familySlug).includes(categorySlug) ? categorySlug : null
+}
