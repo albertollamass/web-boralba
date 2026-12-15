@@ -19,6 +19,17 @@ async function loadLocalEnv() {
 
 await loadLocalEnv()
 
+if (process.env.VITE_USE_FIREBASE_EMULATORS === 'true') {
+  if (process.env.VITE_FIREBASE_PROJECT_ID !== 'demo-boralba-seo-optimization') {
+    throw new Error('Generación de sitemap detenida: el modo emulador solo admite el proyecto demo local.')
+  }
+  if (process.env.CI === 'true') {
+    throw new Error('Generación de sitemap detenida: el indicador de emulador no puede usarse en CI/producción.')
+  }
+  console.log('Sitemap de producción sin cambios: el modo de pruebas usa únicamente el catálogo demo local.')
+  process.exit(0)
+}
+
 const siteUrl = (process.env.SITE_URL || 'https://boralba.es').replace(/\/$/, '')
 const projectId = process.env.VITE_FIREBASE_PROJECT_ID
 const apiKey = process.env.VITE_FIREBASE_API_KEY

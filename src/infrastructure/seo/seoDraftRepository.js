@@ -73,9 +73,11 @@ export const seoDraftRepository = {
       if (!previous.exists()) throw new Error('No existe un análisis guardado para esta entidad.')
       const data = previous.data()
       const decisions = { ...(data.proposalDecisions || {}), [proposalKey]: { decision, recommended, decidedAt: new Date().toISOString() } }
+      const proposals = (Array.isArray(data.proposals) ? data.proposals : []).map((proposal) => proposal.key === proposalKey ? { ...proposal, recommended } : proposal)
       const history = Array.isArray(data.history) ? data.history : []
       transaction.set(reference, {
         proposalDecisions: decisions,
+        proposals,
         history: [...history, { fields: data.fields || {}, status: data.status || 'proposal-pending', proposalKey, decision, savedAt: new Date().toISOString(), savedBy: { uid: auth.currentUser.uid, email: auth.currentUser.email || '' } }],
         updatedAt: serverTimestamp(),
         updatedBy: { uid: auth.currentUser.uid, email: auth.currentUser.email || '' },

@@ -18,6 +18,13 @@ await loadLocalEnv()
 
 const projectId = process.env.VITE_FIREBASE_PROJECT_ID
 const apiKey = process.env.VITE_FIREBASE_API_KEY
+const useFirebaseEmulators = process.env.VITE_USE_FIREBASE_EMULATORS === 'true'
+if (useFirebaseEmulators && projectId !== 'demo-boralba-seo-optimization') {
+  throw new Error('Generación detenida: el modo emulador solo admite demo-boralba-seo-optimization.')
+}
+if (useFirebaseEmulators && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(process.env.SITE_URL || '')) {
+  throw new Error('Generación detenida: SITE_URL debe apuntar a loopback durante las pruebas del emulador.')
+}
 const syncCatalog = process.env.SITEMAP_SYNC_CATALOG === 'true'
 const shell = await readFile('dist/index.html', 'utf8')
 const normalizePublicRoute = (route) => route === '/' ? '/' : `${route.replace(/\/+$/, '')}/`
@@ -48,7 +55,12 @@ const firestoreDecode = (value) => {
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
 async function fetchFirestorePage(collection, params) {
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}?${params}`
+  const baseUrl = useFirebaseEmulators
+    ? `http://127.0.0.1:18085/v1/projects/${projectId}/databases/(default)/documents/${collection}`
+    : `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}`
+  const query = new URLSearchParams(params)
+  if (useFirebaseEmulators) query.delete('key')
+  const url = `${baseUrl}?${query}`
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const response = await fetch(url)
     if (response.ok) return response.json()
@@ -60,7 +72,7 @@ async function fetchFirestorePage(collection, params) {
 }
 
 async function publicEntities(collection) {
-  if (!projectId || !apiKey) return []
+  if (!projectId || (!apiKey && !useFirebaseEmulators)) return []
   const documents = []
   let pageToken = ''
   do {
@@ -77,7 +89,7 @@ async function publicEntities(collection) {
 }
 
 async function publicCategoryRoutes() {
-  if (!projectId || !apiKey) return []
+  if (!projectId || (!apiKey && !useFirebaseEmulators)) return []
 
   const routes = []
   let pageToken = ''
@@ -108,6 +120,9 @@ if (syncCatalog) {
   try {
     for (const route of await publicCategoryRoutes()) publicRoutes.add(normalizePublicRoute(route))
     ;[products, categories] = await Promise.all([publicEntities('products'), publicEntities('categories')])
+    if (useFirebaseEmulators) {
+      for (const product of products) publicRoutes.add(normalizePublicRoute(productPath(product)))
+    }
   } catch (error) {
     console.warn(`Metadatos estáticos: no se pudieron consultar entidades (${error.message}).`)
   }
