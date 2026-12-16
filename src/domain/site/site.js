@@ -84,14 +84,21 @@ function absoluteAssetUrl(value) {
 function productProperties(product) {
   const specs = Array.isArray(product.specs) ? product.specs : []
   const variants = [...(Array.isArray(product.variants) ? product.variants : []), ...(Array.isArray(product.technicalInfo?.codes) ? product.technicalInfo.codes : [])]
+  const seenReferences = new Set()
+  const references = variants
+    .map((variant) => variant?.sku || variant?.ref || variant?.reference || variant?.code)
+    .filter(Boolean)
+    .filter((reference) => {
+      const key = String(reference).replace(/\s+/g, '').toLocaleLowerCase('es')
+      if (seenReferences.has(key)) return false
+      seenReferences.add(key)
+      return true
+    })
   return [
     ...specs
       .filter((spec) => spec?.label && spec?.value !== undefined && spec?.value !== null && String(spec.value).trim())
       .map((spec) => ({ name: String(spec.label), value: `${spec.value}${spec.unit ? ` ${spec.unit}` : ''}` })),
-    ...variants
-      .map((variant) => variant?.sku || variant?.ref || variant?.reference || variant?.code)
-      .filter(Boolean)
-      .map((reference) => ({ name: 'Referencia de variante', value: String(reference) })),
+    ...references.map((reference) => ({ name: 'Referencia de variante', value: String(reference) })),
   ].map((property) => ({ '@type': 'PropertyValue', ...property }))
 }
 

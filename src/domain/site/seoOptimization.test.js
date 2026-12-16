@@ -4,9 +4,11 @@ import {
   buildSeoProposals,
   findSeoDuplicates,
   hasSeoSourceChanged,
+  markDuplicateProposals,
   seoSourceFingerprint,
   verifySeoHtml,
 } from './seoOptimization.js'
+import { productPageJsonLd } from './site.js'
 
 test('redacta datos de producto como prosa y conserva sus especificaciones verificadas', () => {
   const product = {
@@ -208,7 +210,7 @@ test('detecta duplicados entre textos actuales y propuestas, incluidos conflicto
   assert.ok(duplicates.some((group) => group.value === 'perfil led de aluminio de 2 m.' && group.ids.includes('a') && group.ids.includes('b')))
 })
 
-test('preserva información existente y añade solo datos verificados en una descripción duplicada', () => {
+test('marca para revisión si la única diferencia técnica ya está expresada en el nombre', () => {
   const result = buildSeoProposals({
     type: 'product',
     entity: {
@@ -221,19 +223,20 @@ test('preserva información existente y añade solo datos verificados en una des
   assert.ok(result)
   assert.match(result.recommended, /instalaciones en techo/i)
   assert.match(result.recommended, /montaje colgante o en superficie/i)
-  assert.match(result.recommended, /49,78 × 70 mm/i)
+  assert.equal(result.reviewRequired, true)
+  assert.equal(result.recommended, result.current)
   assert.doesNotMatch(result.recommended, /soluciones de iluminación profesional para instaladores/i)
 })
 
-test('redacta el material añadido con una frase correcta y sin atribuir datos ajenos', () => {
+test('añade un dato técnico verificado con redacción concisa', () => {
   const result = buildSeoProposals({
     type: 'product',
     entity: { name: 'Perfil LED de superficie', specs: [{ label: 'Material', value: 'Aluminio anodizado' }] },
     fields: { description: 'Perfil para montaje en superficie en proyectos interiores.' },
     duplicateFields: ['description'],
   }).find((proposal) => proposal.key === 'description')
-  assert.match(result.recommended, /es de aluminio anodizado/i)
-  assert.doesNotMatch(result.recommended, /cuenta con de aluminio/i)
+  assert.equal(result.reviewRequired, false)
+  assert.match(result.recommended, /Datos técnicos: Material: Aluminio anodizado/i)
 })
 
 test('no inventa una propuesta con datos insuficientes y marca revisión manual', () => {
@@ -269,6 +272,44 @@ test('genera propuestas específicas en familias representativas y no usa frases
   assert.ok(descriptions.every((item) => item && !item.reviewRequired))
   assert.ok(descriptions.every((item) => item.recommended.length > 0 && !/soluciones de iluminación profesional para instaladores/i.test(item.recommended)))
   assert.equal(new Set(descriptions.map((item) => item.recommended)).size, descriptions.length)
+})
+
+test('no conserva en la propuesta una especificación SEO que contradice el catálogo técnico', () => {
+  const [proposal] = buildSeoProposals({
+    type: 'product',
+    entity: {
+      name: 'Tira RGB + Blanco 19,2 W/m 24 V',
+      specs: [{ label: 'Potencia', value: '19,2', unit: 'W/m' }, { label: 'Tensión', value: '24', unit: 'V' }],
+    },
+    fields: { description: 'Tira RGB de 18 W/m y 24 V.' },
+    duplicateFields: ['description'],
+  }).filter((item) => item.key === 'description')
+  assert.equal(proposal.reviewRequired, true)
+  assert.equal(proposal.recommended, proposal.current)
+})
+
+test('marca para revisión las propuestas que duplican texto actual o propuesto de otra ficha', () => {
+  const [first, second] = markDuplicateProposals([
+    { id: 'a', fields: { description: 'Texto antiguo A' }, proposals: [{ key: 'description', recommended: 'Descripción compartida.' }] },
+    { id: 'b', fields: { description: 'Descripción compartida.' }, proposals: [] },
+  ])
+  assert.equal(first.proposals[0].reviewRequired, true)
+  assert.match(first.proposals[0].reason, /coincide con otro texto SEO/i)
+  assert.equal(second.proposals.length, 0)
+})
+
+test('el JSON-LD deduplica las referencias redundantes y conserva las ocho variantes válidas', () => {
+  const variants = ['28120(2022)71', '28120(2032)71', '28120(2040)71', '28120(2060)71', '28120(6522)71', '28120(6532)71', '28120(6540)71', '28120(6560)71']
+  const jsonLd = productPageJsonLd({
+    id: 'product-28120',
+    name: 'Tira 20W/m 24V CRI80',
+    ref: '28120( )71',
+    variants: variants.map((reference) => ({ reference })),
+    technicalInfo: { codes: variants.map((code) => ({ code })) },
+  })
+  const references = jsonLd.mentions.filter((property) => property.name === 'Referencia de variante').map((property) => property.value)
+  assert.deepEqual(references, variants)
+  assert.equal(jsonLd.about.identifier, '28120( )71')
 })
 
 test('verifica título y metadescripción en el HTML generado, no solo el estado guardado', () => {

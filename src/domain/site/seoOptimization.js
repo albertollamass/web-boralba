@@ -60,6 +60,22 @@ export function findSeoDuplicates(items = []) {
   return [...values.values()].filter((group) => group.ids.length > 1)
 }
 
+export function markDuplicateProposals(items = []) {
+  const duplicates = findSeoDuplicates(items)
+  return items.map((item) => ({
+    ...item,
+    proposals: (item.proposals || []).map((proposal) => {
+      const conflict = duplicates.find((group) => group.field === proposal.key
+        && group.ids.includes(item.id)
+        && group.sources.some((source) => source.id === item.id && source.source === 'propuesta')
+        && group.ids.some((id) => id !== item.id))
+      return conflict
+        ? { ...proposal, reviewRequired: true, reason: 'La propuesta coincide con otro texto SEO actual o propuesto del catálogo; diferénciala con información verificable antes de aprobarla.' }
+        : proposal
+    }),
+  }))
+}
+
 function decodeHtml(value) {
   return String(value || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
 }
@@ -252,10 +268,13 @@ function specEntries(entity) {
   })
 }
 
-function productTitlePhrase(entity) {
+function productTitlePhrase(entity, comparisonEntities = []) {
   const name = productName(entity)
   let phrase = name
+  const comparableFacts = new Set(comparisonEntities.flatMap((other) => specEntries(other)
+    .map(({ label, value }) => `${normalizedKey(label)}:${normalizedKey(value)}`)))
   for (const { label, value } of specEntries(entity)) {
+    if (comparisonEntities.length && comparableFacts.has(`${normalizedKey(label)}:${normalizedKey(value)}`)) continue
     let detail = ''
     if (/potencia/i.test(label)) detail = tidyTechnicalText(value)
     else if (/tensi[oó]n|voltaje/i.test(label)) detail = tidyTechnicalText(value)
@@ -285,6 +304,16 @@ function specificationPhrase(entity, name) {
   return unique(candidates).slice(0, 2)
 }
 
+function unsupportedTechnicalClaim(value, entity) {
+  const trusted = normalizedKey([
+    entity.name,
+    entity.title,
+    ...specEntries(entity).map(({ value: specValue }) => specValue),
+  ].filter(Boolean).join(' '))
+  const claims = normalize(value).match(/\b\d+(?:[.,]\d+)?\s*(?:w\s*\/\s*m|w|v|mm|cm|m|ip\s*\d{2}|cri\s*\d{2})\b/gi) || []
+  return claims.some((claim) => !trusted.includes(normalizedKey(claim)))
+}
+
 function categoryApplication(parts, commonApplications) {
   if (commonApplications.length) return firstSentence(commonApplications[0]).toLocaleLowerCase('es')
   const value = normalizedKey(parts.join(' '))
@@ -302,7 +331,7 @@ function boundedDescription(primary) {
   return normalize(primary)
 }
 
-function productDescription(entity, name, existing = '') {
+function productDescription(entity, name, existing = '', comparisonEntities = []) {
   const rawApplication = textFacts(entity, 'applications')[0]
   const application = rawApplication
   const feature = [...textFacts(entity, 'features'), ...textFacts(entity, 'advantages')]
@@ -319,33 +348,21 @@ function productDescription(entity, name, existing = '') {
     return `Descubre ${productSubject(subject)}${detailText}${use}${featureText}.`
   }
   if (existing) {
+    if (unsupportedTechnicalClaim(existing, entity)) return null
     const base = normalize(existing)
-    const baseKey = normalizedKey(base)
-    const additions = unique([
-      ...specificationPhrase(entity, ''),
-      ...details,
-      ...textFacts(entity, 'features'),
-      ...textFacts(entity, 'advantages'),
-      ...textFacts(entity, 'applications'),
-    ]).filter((fact) => {
-      const terms = meaningfulTerms(fact)
-      return terms.length && !terms.every((term) => meaningfulTerms(baseKey).includes(term))
-    })
-    if (!additions.length) return null
-    const specFacts = specificationPhrase(entity, '').filter((fact) => additions.includes(fact)).map((fact) => {
-      const cleanFact = naturalLower(fact).replace(/^con\s+/i, '')
-      return /^de\s+/i.test(cleanFact) ? `es ${cleanFact}` : `cuenta con ${cleanFact}`
-    })
-    const textFactsToAdd = additions.filter((fact) => !specificationPhrase(entity, '').includes(fact))
-    const clauses = [
-      ...specFacts,
-      ...textFactsToAdd.map((fact) => textFacts(entity, 'applications').includes(fact)
-        ? `se aplica en ${naturalLower(fact)}`
-        : `ofrece ${naturalLower(fact)}`),
-    ].slice(0, 3)
-    if (!clauses.length) return null
-    const joined = clauses.length > 1 ? `${clauses.slice(0, -1).join(', ')} y ${clauses.at(-1)}` : clauses[0]
-    return `${base.replace(/[.!?…]+$/, '')}. Además, ${joined}.`
+      .replace(/\s*(?:consulta|descubre|conoce)\s+(?:sus|nuestras|nuestros)?\s*(?:características|aplicaciones|documentación)[\s\S]*$/i, '')
+      .replace(/[.!?…]+$/, '')
+    const comparableFacts = new Set(comparisonEntities.flatMap((other) => specEntries(other)
+      .map(({ label, value }) => `${normalizedKey(label)}:${normalizedKey(value)}`)))
+    const facts = specEntries(entity)
+      .filter(({ value }) => !normalizedKey(base).includes(normalizedKey(value)))
+      .filter(({ value }) => !normalizedKey(name).includes(normalizedKey(value)))
+      .filter(({ label, value }) => !comparisonEntities.length || !comparableFacts.has(`${normalizedKey(label)}:${normalizedKey(value)}`))
+      .filter(({ value }) => !/,\s+[A-ZÁÉÍÓÚÑ]/.test(value))
+      .slice(0, 1)
+      .map(({ label, value }) => `${label.replace(/:$/, '')}: ${tidyTechnicalText(value)}`)
+    if (!facts.length) return null
+    return `${base}. Datos técnicos: ${facts.join('; ')}.`
   }
   for (const [specCount, useApplication, useFeature] of [[2, true, true], [2, true, false], [1, true, false], [0, true, false], [1, false, false], [0, false, false]]) {
     const primary = makePrimary(specCount, useApplication, useFeature)
@@ -354,7 +371,7 @@ function productDescription(entity, name, existing = '') {
   return null
 }
 
-export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabel = '', categoryProducts = [], duplicateFields = [] }) {
+export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabel = '', categoryProducts = [], duplicateFields = [], comparisonEntities = [] }) {
   const name = normalize(entity.name || entity.title)
   if (!name || !['product', 'category'].includes(type)) return []
   const category = normalize(categoryLabel || entity.categoryName || entity.category || name)
@@ -375,12 +392,16 @@ export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabe
   if ((!fields.title || titleNeedsWork) && !manualFields.has('title')) {
     const title = titleWithBrand(type === 'category'
       ? categoryTitlePhrase(category, entity, categoryProducts)
-      : productTitlePhrase(entity))
+       : productTitlePhrase(entity, comparisonEntities))
+    const titleReviewRequired = type === 'product' && duplicateFields.includes('title')
+      && comparisonEntities.length > 0
+      && productTitlePhrase(entity, comparisonEntities) === productName(entity)
     proposal.push({
       key: 'title',
       label: 'Título SEO',
       current: fields.title || '(sin título específico)',
       recommended: title,
+      ...(titleReviewRequired ? { reviewRequired: true } : {}),
       reason: type === 'category'
         ? 'Redacta la familia con una denominación natural y solo incorpora materiales verificados como comunes a la categoría.'
         : duplicateFields.includes('title') ? 'El título coincide con el de otra ficha; se propone una variante basada solo en especificaciones reales.' : genericTitle ? 'El título es demasiado genérico para identificar esta ficha; se añaden datos diferenciadores documentados.' : 'Conserva el nombre del producto y mejora su lectura sin añadir características no documentadas.',
@@ -433,7 +454,7 @@ export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabe
         description = categoryHasEvidence ? boundedDescription(primary) : null
       }
     } else {
-      description = productDescription(entity, productName(entity), fields.description)
+      description = productDescription(entity, productName(entity), fields.description, comparisonEntities)
     }
     const reviewRequired = !description
     if (reviewRequired) description = fields.description || '(sin descripción específica)'
