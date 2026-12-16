@@ -308,8 +308,8 @@ function productDescription(entity, name, categoryLabel) {
     const detailText = selectedDetails.length === 2
       ? ` ${selectedDetails[0]} y ${selectedDetails[1].replace(/^con\s+/i, '')}`
       : selectedDetails.length === 1 ? ` ${selectedDetails[0]}` : ''
-    const use = useApplication
-      ? naturalLower(application || '')
+    const use = useApplication && application
+      ? naturalLower(application)
       : 'proyectos de iluminación profesional'
     const featureText = useFeature && feature ? `, con ${naturalLower(feature)}` : ''
     return `Descubre ${productSubject(subject)}${detailText} para ${use}${featureText}.`
@@ -322,7 +322,7 @@ function productDescription(entity, name, categoryLabel) {
   return boundedDescription(`Descubre ${subject} para proyectos de iluminación profesional.`, audience)
 }
 
-export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabel = '', categoryProducts = [] }) {
+export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabel = '', categoryProducts = [], duplicateFields = [] }) {
   const name = normalize(entity.name || entity.title)
   if (!name || !['product', 'category'].includes(type)) return []
   const category = normalize(categoryLabel || entity.categoryName || entity.category || name)
@@ -334,23 +334,29 @@ export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabe
   ])
   const proposal = []
 
-  if (!fields.title) {
+  const manualFields = new Set(entity.seo?.manualFields || entity.seoManualFields || [])
+  const genericTitle = fields.title && (/^(producto|luminaria|iluminación led|perfil led|tira led)(?:\s*[|·-]\s*boralba lighting)?$/i.test(normalize(fields.title)) || normalize(fields.title).length < 18)
+  const hasUsefulEvidence = specEntries(entity).length > 0 || textFacts(entity, 'applications').length > 0 || textFacts(entity, 'features').length > 0 || textFacts(entity, 'advantages').length > 0
+  const weakDescription = fields.description && ((normalize(fields.description).length < 70 && hasUsefulEvidence) || /^(descubre|conoce|consulta)\s+(nuestros|nuestras|el|la)\b/i.test(normalize(fields.description)))
+  const titleNeedsWork = genericTitle || duplicateFields.includes('title')
+  const descriptionNeedsWork = weakDescription || duplicateFields.includes('description')
+  if ((!fields.title || titleNeedsWork) && !manualFields.has('title')) {
     const title = titleWithBrand(type === 'category'
       ? categoryTitlePhrase(category, entity, categoryProducts)
       : productTitlePhrase(entity))
     proposal.push({
       key: 'title',
       label: 'Título SEO',
-      current: '(sin título específico)',
+      current: fields.title || '(sin título específico)',
       recommended: title,
       reason: type === 'category'
         ? 'Redacta la familia con una denominación natural y solo incorpora materiales verificados como comunes a la categoría.'
-        : 'Conserva el nombre del producto y mejora su lectura sin añadir características no documentadas.',
+        : duplicateFields.includes('title') ? 'El título coincide con el de otra ficha; se propone una variante basada solo en especificaciones reales.' : genericTitle ? 'El título es demasiado genérico para identificar esta ficha; se añaden datos diferenciadores documentados.' : 'Conserva el nombre del producto y mejora su lectura sin añadir características no documentadas.',
       benefit: 'Ayuda a instaladores, almacenes eléctricos y prescriptores a reconocer si esta página responde a su búsqueda.',
     })
   }
 
-  if (!fields.description) {
+  if ((!fields.description || descriptionNeedsWork) && !manualFields.has('description')) {
     let description
     if (type === 'category') {
       const parts = categoryParts(category)
@@ -374,11 +380,11 @@ export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabe
     proposal.push({
       key: 'description',
       label: 'Metadescripción',
-      current: '(sin descripción específica)',
+      current: fields.description || '(sin descripción específica)',
       recommended: description,
       reason: type === 'category'
         ? 'Usa el propósito de la familia y solo características expresamente compartidas por sus productos, sin mezclar especificaciones individuales.'
-        : 'Convierte especificaciones reales del producto en una frase comercial completa y las relaciona con sus aplicaciones documentadas.',
+        : duplicateFields.includes('description') ? 'La metadescripción está duplicada; se distingue con características y aplicaciones documentadas.' : weakDescription ? 'El texto actual es poco informativo; se amplía con datos verificados del producto.' : 'Convierte especificaciones reales del producto en una frase comercial completa y las relaciona con sus aplicaciones documentadas.',
       benefit: 'Aclara la utilidad de la página y su orientación profesional antes de que el cliente potencial la visite.',
     })
   }

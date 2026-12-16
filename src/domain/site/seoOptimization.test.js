@@ -139,6 +139,27 @@ test('no propone sustituir título ni descripción SEO existentes', () => {
   assert.deepEqual(proposals, [])
 })
 
+test('solo propone mejorar un texto existente si tiene señal objetiva y hay datos técnicos', () => {
+  const proposals = buildSeoProposals({
+    type: 'product',
+    entity: { name: 'Tira LED COB', specs: [{ label: 'Potencia', value: '8', unit: 'W/m' }] },
+    fields: { title: 'Tira LED', description: 'Descubre nuestros productos.' },
+  })
+  assert.deepEqual(proposals.map(({ key }) => key), ['title', 'description'])
+  assert.ok(proposals.every(({ current, recommended }) => current !== recommended))
+  assert.match(proposals[0].recommended, /8 W\/m/)
+})
+
+test('protege explícitamente campos marcados como optimización manual', () => {
+  const proposals = buildSeoProposals({
+    type: 'product',
+    entity: { name: 'Tira LED COB', seo: { manualFields: ['title', 'description'] }, specs: [{ label: 'Potencia', value: '8', unit: 'W/m' }] },
+    fields: { title: 'Tira LED', description: 'Descubre nuestros productos.' },
+    duplicateFields: ['title', 'description'],
+  })
+  assert.deepEqual(proposals, [])
+})
+
 test('marca cambios de catálogo sin considerar ediciones SEO', () => {
   const entity = { name: 'Producto', description: 'Texto', seo: { title: 'Manual' } }
   const draft = { analysedAt: '2026-01-01T00:00:00.000Z', sourceFingerprint: seoSourceFingerprint(entity) }
