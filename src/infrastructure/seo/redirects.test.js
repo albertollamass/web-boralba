@@ -203,3 +203,21 @@ test('el guardado falla si la lectura de servidor no confirma las filas escritas
     /Firebase no devolvió las redirecciones recién guardadas/,
   )
 })
+
+test('una propuesta investigada exige pertinencia humana y equivalencia técnica antes de aprobarse', () => {
+  const row = {
+    oldUrl: 'https://old.example/cob/',
+    destination: '/producto/cob/',
+    status: 'pending',
+    investigation: { classification: 'Equivalencia técnica justificada' },
+    technicalComparison: { equivalent: true },
+    httpCheck: { url: 'https://boralba.es/producto/cob/', status: 200, result: 'ok' },
+  }
+  const reject = (candidate) => approveCheckedRedirects(
+    [candidate], [row.oldUrl], destinationKey, () => true, '2026-12-16T00:00:00.000Z',
+  )
+
+  assert.equal(reject(row).approvedCount, 0)
+  assert.equal(reject({ ...row, targetRelevant: true, technicalComparison: { equivalent: false } }).approvedCount, 0)
+  assert.equal(reject({ ...row, targetRelevant: true }).approvedCount, 1)
+})

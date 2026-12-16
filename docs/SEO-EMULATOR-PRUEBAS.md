@@ -76,6 +76,43 @@ title, metadescripción, canonical local y enlaces internos, y simula un fallo
 de sincronización para confirmar que no se sobrescribe el HTML válido.
 `public/sitemap.xml` no se regenera y no se cambia.
 
+## E2E de redirecciones y build completo con fixtures
+
+Para validar el panel de redirecciones, sus 43 decisiones ficticias previas y
+la importación de 46 propuestas de prueba, ejecuta:
+
+```powershell
+$env:JAVA_HOME = "$env:LOCALAPPDATA\Temp\opencode\temurin17-jre\jdk-17.0.21.1+2-jre"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+$env:VITE_USE_FIREBASE_EMULATORS = "true"
+$env:VITE_FIREBASE_PROJECT_ID = "demo-boralba-seo-optimization"
+& "$env:LOCALAPPDATA\Temp\opencode\boralba-seo-emulator\node_modules\.bin\firebase.cmd" emulators:exec --project demo-boralba-seo-optimization --config e2e/firebase-emulator/firebase.json --only auth,firestore "node e2e/firebase-emulator/redirects-workflow.e2e.mjs"
+```
+
+La suite comprueba importación/revisión, producto nuevo y actualizado,
+comparación de características y variantes, incompatibilidades, acción humana
+de relevancia y aprobación, preservación de decisiones y exportación de reglas.
+El CSV se construye dentro del test: no se incluye el CSV privado investigado.
+
+El build completo requiere un catálogo sincronizado. Sin `.env` local, la
+generación estática se detiene intencionadamente si el sitemap contiene rutas
+de producto/categoría pero no se configuró la sincronización. No se debe
+desactivar esa comprobación. Para probar el build con datos ficticios aislados:
+
+```powershell
+$env:JAVA_HOME = "$env:LOCALAPPDATA\Temp\opencode\temurin17-jre\jdk-17.0.21.1+2-jre"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+$env:VITE_USE_FIREBASE_EMULATORS = "true"
+$env:VITE_FIREBASE_PROJECT_ID = "demo-boralba-seo-optimization"
+& "$env:LOCALAPPDATA\Temp\opencode\boralba-seo-emulator\node_modules\.bin\firebase.cmd" emulators:exec --project demo-boralba-seo-optimization --config e2e/firebase-emulator/firebase.json --only auth,firestore "node scripts/build-seo-emulator.mjs"
+```
+
+El script exige ambos emuladores en loopback y siembra fixtures. Genera el
+sitemap usando solo el catálogo ficticio, compila el bundle en modo producción
+sin variables de Firebase/emulador y después genera las rutas estáticas desde
+el emulador. No cambia configuración de producción ni modifica el sitemap
+versionado. Verifica además que el bundle no contenga endpoints de emulador.
+
 ## Reglas de seguridad para pruebas
 
 Los tests deben ejecutar primero:

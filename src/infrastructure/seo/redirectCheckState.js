@@ -62,6 +62,9 @@ export function approveCheckedRedirects(rows, selectedUrls, destinationKey, isKn
     if (
       !selected.has(row.oldUrl) ||
       row.status === 'approved' ||
+      (row.investigation && row.targetRelevant !== true) ||
+      (row.investigation?.classification === 'Equivalencia técnica justificada' &&
+        row.technicalComparison?.equivalent !== true) ||
       !destination ||
       !isKnownDestination(destination) ||
       row.httpCheck?.status !== 200 ||

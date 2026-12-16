@@ -1,6 +1,8 @@
 import { initializeApp, deleteApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
+import { EXISTING_ACTIVE_RULES, parseRewriteRules } from '../src/infrastructure/seo/redirectExport.js'
+import { FILTERED_CATALOG_DESTINATIONS } from '../src/infrastructure/seo/redirectTargets.js'
 
 const projectId = 'demo-boralba-seo-optimization'
 
@@ -57,7 +59,8 @@ const products = [
     id: 'test-cob-8w', name: 'Tira COB 8 W/m 24 V CRI90', ref: 'TEST-COB-8',
     category: 'cob-cri90', published: true,
     description: 'Fixture de tira COB para validar propuestas con atributos declarados.',
-    specs: [{ label: 'Potencia', value: '8', unit: 'W/m' }, { label: 'Tensión', value: '24', unit: 'V' }, { label: 'CRI', value: '90' }],
+    specs: [{ label: 'Potencia', value: '8', unit: 'W/m' }, { label: 'Tensión', value: '24', unit: 'V' }, { label: 'CRI', value: '90' }, { label: 'IP', value: '20' }],
+    variants: [{ code: 'TEST-COB-8-4K', cct: '4000K', cri: 'CRI90' }],
     applications: [{ title: 'Iluminación lineal de prueba', description: 'Aplicación ficticia para el emulador.' }],
   },
   {
@@ -95,6 +98,33 @@ const products = [
   },
 ]
 
+const activeRedirects = parseRewriteRules(EXISTING_ACTIVE_RULES)
+  .filter((rule) => rule.status === 301)
+  .map((rule) => ({
+    oldUrl: `https://led-iluminacion.es${rule.source === '/' ? '/' : `${rule.source}/`}`,
+    destination: `${new URL(rule.destination).pathname}${new URL(rule.destination).search}`,
+    status: 'approved',
+    approvedAt: '2026-01-01T00:00:00.000Z',
+    decisionNote: rule.source === '/etiqueta-producto/perfil-microprismatico'
+      ? 'Aprobación histórica; pendiente de verificar relevancia técnica.'
+      : 'Fixture de decisión manual previa.',
+    httpCheck: { url: rule.destination, status: 200, result: 'ok' },
+  }))
+const approvedRedirects = [
+  ...activeRedirects,
+  ...Array.from({ length: 16 }, (_, index) => {
+    const target = FILTERED_CATALOG_DESTINATIONS[index % FILTERED_CATALOG_DESTINATIONS.length].path
+    return {
+      oldUrl: `https://led-iluminacion.es/fixture-aprobada-${index + 1}/`,
+      destination: target,
+      status: 'approved',
+      approvedAt: '2026-01-01T00:00:00.000Z',
+      decisionNote: 'Fixture de decisión manual previa.',
+      httpCheck: { url: `https://boralba.es${target}`, status: 200, result: 'ok' },
+    }
+  }),
+]
+
 try {
   let user
   try {
@@ -112,6 +142,7 @@ try {
   const batch = db.batch()
   for (const category of categories) batch.set(db.doc(`categories/${category.slug}`), category)
   for (const product of products) batch.set(db.doc(`products/${product.id}`), product)
+  batch.set(db.doc('seo_redirects/migration'), { rows: approvedRedirects, updatedAt: new Date().toISOString() })
   await batch.commit()
   console.log(`Seed local creado: ${categories.length} categorías, ${products.length} productos ficticios y 1 usuario demo.`)
   console.log('Acceso demo: seo-admin@example.test / LocalTestOnly-2026')

@@ -1,5 +1,5 @@
 import { doc, getDocFromServer, setDoc } from 'firebase/firestore'
-import { db } from '../firebase/client.js'
+import { db, isUsingFirebaseEmulators } from '../firebase/client.js'
 import { isFilteredCatalogDestination } from './redirectTargets.js'
 import { saveAndVerifyRedirectRows } from './redirectPersistence.js'
 
@@ -20,7 +20,7 @@ export async function saveRedirects(rows) {
 }
 
 export async function checkRedirectTargets(urls) {
-  const emulatorMode = import.meta.env.VITE_FIREBASE_EMULATOR_MODE === 'true'
+  const emulatorMode = isUsingFirebaseEmulators
   const localHost = window.location.hostname
   const allowedHosts = new Set(['boralba.es', 'www.boralba.es'])
   if (emulatorMode ? !['localhost', '127.0.0.1'].includes(localHost) : !allowedHosts.has(localHost)) {

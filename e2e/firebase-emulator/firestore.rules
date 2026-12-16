@@ -32,6 +32,10 @@ service cloud.firestore {
       allow read, write: if testAdmin();
     }
 
+    match /seo_redirects/{id} {
+      allow read, write: if testAdmin();
+    }
+
     match /usage/{id} {
       allow read, write: if testAdmin();
     }
