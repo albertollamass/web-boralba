@@ -74,7 +74,7 @@ test('adapta títulos de categorías a diferentes familias sin concatenar nombre
   }
 })
 
-test('mantiene completas las propuestas largas sin cortar palabras ni añadir puntos suspensivos', () => {
+test('prioriza una frase completa y útil sobre el límite de caracteres', () => {
   const proposals = buildSeoProposals({
     type: 'product',
     entity: {
@@ -86,7 +86,8 @@ test('mantiene completas las propuestas largas sin cortar palabras ni añadir pu
   const title = proposals.find((proposal) => proposal.key === 'title').recommended
   const description = proposals.find((proposal) => proposal.key === 'description').recommended
   assert.ok(title.length <= 60)
-  assert.ok(description.length <= 160)
+  assert.ok(description.length > 160)
+  assert.match(description, /Instalaciones profesionales con requisitos técnicos específicos y montaje especializado/i)
   assert.match(title, / \| Boralba Lighting$/)
   assert.match(description, /\.$/)
   assert.doesNotMatch(`${title} ${description}`, /…|\.\.\./)
@@ -139,6 +140,24 @@ test('no propone sustituir título ni descripción SEO existentes', () => {
   assert.deepEqual(proposals, [])
 })
 
+test('preserva la descripción de categoría y añade solo datos compartidos por el catálogo', () => {
+  const proposal = buildSeoProposals({
+    type: 'category',
+    entity: { name: 'Colgante' },
+    fields: { description: 'Perfiles para montaje suspendido en proyectos de iluminación.' },
+    categoryLabel: 'Perfiles › Colgante',
+    categoryProducts: [
+      { specs: [{ label: 'Material', value: 'Aluminio' }], applications: ['Tiras LED'] },
+      { specs: [{ label: 'Material', value: 'Aluminio' }], applications: ['Tiras LED'] },
+    ],
+    duplicateFields: ['description'],
+  }).find((item) => item.key === 'description')
+  assert.ok(proposal)
+  assert.match(proposal.recommended, /montaje suspendido/)
+  assert.match(proposal.recommended, /Tiras LED/i)
+  assert.match(proposal.recommended, /aluminio/i)
+})
+
 test('solo propone mejorar un texto existente si tiene señal objetiva y hay datos técnicos', () => {
   const proposals = buildSeoProposals({
     type: 'product',
@@ -177,6 +196,79 @@ test('detecta duplicados exactos sin distinguir mayúsculas o espacios', () => {
   assert.equal(duplicates.length, 1)
   assert.equal(duplicates[0].field, 'title')
   assert.deepEqual(duplicates[0].ids, ['a', 'b'])
+})
+
+test('detecta duplicados entre textos actuales y propuestas, incluidos conflictos nuevos', () => {
+  const duplicates = findSeoDuplicates([
+    { id: 'a', fields: { description: 'Perfil LED de aluminio.' }, proposals: [{ key: 'description', recommended: 'Perfil LED de aluminio de 2 m.' }] },
+    { id: 'b', fields: { description: 'Otra descripción.' }, proposals: [{ key: 'description', recommended: 'Perfil LED de aluminio de 2 m.' }] },
+    { id: 'c', fields: { description: 'Perfil LED de aluminio.' } },
+  ])
+  assert.ok(duplicates.some((group) => group.value === 'perfil led de aluminio.' && group.ids.includes('a') && group.ids.includes('c')))
+  assert.ok(duplicates.some((group) => group.value === 'perfil led de aluminio de 2 m.' && group.ids.includes('a') && group.ids.includes('b')))
+})
+
+test('preserva información existente y añade solo datos verificados en una descripción duplicada', () => {
+  const result = buildSeoProposals({
+    type: 'product',
+    entity: {
+      name: 'Perfil LED colgante 49,78 × 70 mm',
+      specs: [{ label: 'Material', value: 'Aluminio anodizado' }],
+    },
+    fields: { description: 'Perfil de aluminio anodizado para instalaciones en techo, con montaje colgante o en superficie.' },
+    duplicateFields: ['description'],
+  }).find((proposal) => proposal.key === 'description')
+  assert.ok(result)
+  assert.match(result.recommended, /instalaciones en techo/i)
+  assert.match(result.recommended, /montaje colgante o en superficie/i)
+  assert.match(result.recommended, /49,78 × 70 mm/i)
+  assert.doesNotMatch(result.recommended, /soluciones de iluminación profesional para instaladores/i)
+})
+
+test('redacta el material añadido con una frase correcta y sin atribuir datos ajenos', () => {
+  const result = buildSeoProposals({
+    type: 'product',
+    entity: { name: 'Perfil LED de superficie', specs: [{ label: 'Material', value: 'Aluminio anodizado' }] },
+    fields: { description: 'Perfil para montaje en superficie en proyectos interiores.' },
+    duplicateFields: ['description'],
+  }).find((proposal) => proposal.key === 'description')
+  assert.match(result.recommended, /es de aluminio anodizado/i)
+  assert.doesNotMatch(result.recommended, /cuenta con de aluminio/i)
+})
+
+test('no inventa una propuesta con datos insuficientes y marca revisión manual', () => {
+  const result = buildSeoProposals({
+    type: 'product',
+    entity: { name: 'Producto especial' },
+    fields: { description: 'Descripción comercial útil y específica del producto.' },
+    duplicateFields: ['description'],
+  }).find((proposal) => proposal.key === 'description')
+  assert.equal(result.reviewRequired, true)
+  assert.equal(result.recommended, result.current)
+})
+
+test('categoría sin atributos ni evidencia compartida queda para revisión manual', () => {
+  const result = buildSeoProposals({
+    type: 'category',
+    entity: { name: 'Familia nueva' },
+    categoryLabel: 'Familia nueva',
+  }).find((proposal) => proposal.key === 'description')
+  assert.equal(result.reviewRequired, true)
+  assert.equal(result.recommended, '(sin descripción específica)')
+})
+
+test('genera propuestas específicas en familias representativas y no usa frases intercambiables', () => {
+  const examples = [
+    { name: 'Perfil LED empotrable 20 × 10 mm', category: 'Perfiles › Empotrar', specs: [{ label: 'Material', value: 'Aluminio' }] },
+    { name: 'Tira LED COB 8 W/m 24 V', category: 'Tiras LED › COB', specs: [{ label: 'Potencia', value: '8', unit: 'W/m' }, { label: 'Tensión', value: '24', unit: 'V' }] },
+    { name: 'Neón flexible LED 12 V', category: 'Neón flexible', specs: [{ label: 'Tensión', value: '12', unit: 'V' }] },
+    { name: 'Panel LED flexible 30 W', category: 'Paneles LED', specs: [{ label: 'Potencia', value: '30', unit: 'W' }] },
+    { name: 'Driver regulable 24 V', category: 'Drivers', specs: [{ label: 'Tensión', value: '24', unit: 'V' }] },
+  ]
+  const descriptions = examples.map((entity) => buildSeoProposals({ type: 'product', entity, categoryLabel: entity.category }).find((item) => item.key === 'description'))
+  assert.ok(descriptions.every((item) => item && !item.reviewRequired))
+  assert.ok(descriptions.every((item) => item.recommended.length > 0 && !/soluciones de iluminación profesional para instaladores/i.test(item.recommended)))
+  assert.equal(new Set(descriptions.map((item) => item.recommended)).size, descriptions.length)
 })
 
 test('verifica título y metadescripción en el HTML generado, no solo el estado guardado', () => {

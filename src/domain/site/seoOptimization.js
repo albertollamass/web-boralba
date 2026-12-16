@@ -45,17 +45,19 @@ export function findSeoDuplicates(items = []) {
   for (const item of items) {
     for (const field of ['title', 'description']) {
       const proposal = item?.proposals?.find((candidate) => candidate.key === field)
-      const value = normalizedKey(proposal?.recommended || item?.fields?.[field] || item?.entity?.seo?.[field])
-      if (!value) continue
-      const key = `${field}:${value}`
-      values.set(key, [...(values.get(key) || []), item.id])
+      const current = item?.fields?.[field] || item?.entity?.seo?.[field]
+      for (const [source, candidate] of [['actual', current], ['propuesta', proposal?.recommended]]) {
+        const value = normalizedKey(candidate)
+        if (!value) continue
+        const key = `${field}:${value}`
+        const group = values.get(key) || { field, value, ids: [], sources: [] }
+        if (!group.ids.includes(item.id)) group.ids.push(item.id)
+        group.sources.push({ id: item.id, source })
+        values.set(key, group)
+      }
     }
   }
-  return [...values.entries()].filter(([, ids]) => ids.length > 1).map(([key, ids]) => ({
-    field: key.slice(0, key.indexOf(':')),
-    value: key.slice(key.indexOf(':') + 1),
-    ids,
-  }))
+  return [...values.values()].filter((group) => group.ids.length > 1)
 }
 
 function decodeHtml(value) {
@@ -77,7 +79,6 @@ export function verifySeoHtml(html = '', fields = {}) {
 
 const BRAND_SUFFIX = ' | Boralba Lighting'
 const TITLE_LIMIT = 60
-const DESCRIPTION_LIMIT = 160
 
 function tidyTechnicalText(value) {
   return normalize(value)
@@ -225,10 +226,30 @@ function firstSentence(value) {
 }
 
 function specEntries(entity) {
-  return (Array.isArray(entity.specs) ? entity.specs : []).map((spec) => ({
+  const entries = (Array.isArray(entity.specs) ? entity.specs : []).map((spec) => ({
     label: normalize(spec?.label || spec?.name),
     value: normalize([spec?.value, spec?.unit].filter(Boolean).join(' ')),
   })).filter((spec) => spec.label && spec.value)
+  const name = tidyTechnicalText(entity.name || entity.title)
+  const named = []
+  for (const [pattern, label] of [
+    [/(\d+(?:[.,]\d+)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:mm|cm|m)\b)/i, 'Dimensiones'],
+    [/(\d+(?:[.,]\d+)?\s*w\s*\/\s*m\b)/i, 'Potencia'],
+    [/(\d+(?:[.,]\d+)?\s*w\b)/i, 'Potencia'],
+    [/(\d+(?:[.,]\d+)?\s*v\b)/i, 'Tensión'],
+    [/\b(ip\s*\d{2})\b/i, 'Protección IP'],
+    [/\b(cri\s*\d{2})\b/i, 'CRI'],
+  ]) {
+    const value = name.match(pattern)?.[1]
+    if (value) named.push({ label, value: tidyTechnicalText(value) })
+  }
+  const seen = new Set()
+  return [...entries, ...named].filter((entry) => {
+    const key = `${normalizedKey(entry.label)}:${normalizedKey(entry.value)}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 function productTitlePhrase(entity) {
@@ -264,13 +285,6 @@ function specificationPhrase(entity, name) {
   return unique(candidates).slice(0, 2)
 }
 
-function audienceFor(value) {
-  if (/perfil/.test(normalizedKey(value))) return 'instaladores, arquitectos e interioristas'
-  if (/tira|neon|neón/.test(normalizedKey(value))) return 'instaladores y almacenes eléctricos'
-  if (/panel/.test(normalizedKey(value))) return 'instaladores, interioristas e ingenierías'
-  return 'instaladores y profesionales de iluminación'
-}
-
 function categoryApplication(parts, commonApplications) {
   if (commonApplications.length) return firstSentence(commonApplications[0]).toLocaleLowerCase('es')
   const value = normalizedKey(parts.join(' '))
@@ -284,42 +298,60 @@ function categoryApplication(parts, commonApplications) {
   return 'proyectos de iluminación profesional'
 }
 
-function boundedDescription(primary, audience) {
-  const candidates = [
-    `${primary} Encuentra soluciones para ${audience}.`,
-    `${primary} Explora opciones para ${audience}.`,
-    primary,
-  ]
-  return candidates.find((candidate) => candidate.length <= DESCRIPTION_LIMIT)
-    || 'Descubre soluciones de iluminación profesional para instaladores.'
+function boundedDescription(primary) {
+  return normalize(primary)
 }
 
-function productDescription(entity, name, categoryLabel) {
+function productDescription(entity, name, existing = '') {
   const rawApplication = textFacts(entity, 'applications')[0]
-  const application = applicationRepeatsSubject(name, rawApplication) ? '' : rawApplication
+  const application = rawApplication
   const feature = [...textFacts(entity, 'features'), ...textFacts(entity, 'advantages')]
     .find((value) => !normalizedKey(name).includes(normalizedKey(value)))
   const details = specificationPhrase(entity, name)
-  const category = categoryParts(categoryLabel || entity.categoryName || entity.category).at(-1)
   const subject = name || 'Solución de iluminación LED'
-  const audience = audienceFor(categoryLabel || category || name)
   const makePrimary = (specCount, useApplication, useFeature) => {
     const selectedDetails = details.slice(0, specCount)
     const detailText = selectedDetails.length === 2
       ? ` ${selectedDetails[0]} y ${selectedDetails[1].replace(/^con\s+/i, '')}`
       : selectedDetails.length === 1 ? ` ${selectedDetails[0]}` : ''
-    const use = useApplication && application
-      ? naturalLower(application)
-      : 'proyectos de iluminación profesional'
+    const use = useApplication && application ? ` para ${naturalLower(application)}` : ''
     const featureText = useFeature && feature ? `, con ${naturalLower(feature)}` : ''
-    return `Descubre ${productSubject(subject)}${detailText} para ${use}${featureText}.`
+    return `Descubre ${productSubject(subject)}${detailText}${use}${featureText}.`
+  }
+  if (existing) {
+    const base = normalize(existing)
+    const baseKey = normalizedKey(base)
+    const additions = unique([
+      ...specificationPhrase(entity, ''),
+      ...details,
+      ...textFacts(entity, 'features'),
+      ...textFacts(entity, 'advantages'),
+      ...textFacts(entity, 'applications'),
+    ]).filter((fact) => {
+      const terms = meaningfulTerms(fact)
+      return terms.length && !terms.every((term) => meaningfulTerms(baseKey).includes(term))
+    })
+    if (!additions.length) return null
+    const specFacts = specificationPhrase(entity, '').filter((fact) => additions.includes(fact)).map((fact) => {
+      const cleanFact = naturalLower(fact).replace(/^con\s+/i, '')
+      return /^de\s+/i.test(cleanFact) ? `es ${cleanFact}` : `cuenta con ${cleanFact}`
+    })
+    const textFactsToAdd = additions.filter((fact) => !specificationPhrase(entity, '').includes(fact))
+    const clauses = [
+      ...specFacts,
+      ...textFactsToAdd.map((fact) => textFacts(entity, 'applications').includes(fact)
+        ? `se aplica en ${naturalLower(fact)}`
+        : `ofrece ${naturalLower(fact)}`),
+    ].slice(0, 3)
+    if (!clauses.length) return null
+    const joined = clauses.length > 1 ? `${clauses.slice(0, -1).join(', ')} y ${clauses.at(-1)}` : clauses[0]
+    return `${base.replace(/[.!?…]+$/, '')}. Además, ${joined}.`
   }
   for (const [specCount, useApplication, useFeature] of [[2, true, true], [2, true, false], [1, true, false], [0, true, false], [1, false, false], [0, false, false]]) {
     const primary = makePrimary(specCount, useApplication, useFeature)
-    const description = boundedDescription(primary, audience)
-    if (description.length <= DESCRIPTION_LIMIT) return description
+    if (details.length || specEntries(entity).length || application || feature) return boundedDescription(primary)
   }
-  return boundedDescription(`Descubre ${subject} para proyectos de iluminación profesional.`, audience)
+  return null
 }
 
 export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabel = '', categoryProducts = [], duplicateFields = [] }) {
@@ -372,19 +404,48 @@ export function buildSeoProposals({ type, entity = {}, fields = {}, categoryLabe
         : application
       const feature = [...textFacts(entity, 'features'), ...sharedFeatures]
         .find((value) => !/\d|mm\b|w\/m\b|\b\d+\s*v\b/i.test(value))
-      const primary = `Descubre ${naturalSubject} para ${naturalLower(selectedApplication)}${feature ? `, con ${naturalLower(feature)}` : ''}.`
-      description = boundedDescription(primary, audienceFor(subject))
+      if (fields.description) {
+        const sharedEvidence = unique([
+          ...textFacts(entity, 'applications'),
+          ...sharedApplications,
+          ...textFacts(entity, 'features'),
+          ...sharedFeatures,
+          commonMaterial(categoryProducts),
+        ]).filter(Boolean)
+        const additions = sharedEvidence.filter((fact) => {
+          const factTerms = meaningfulTerms(fact)
+          const currentTerms = meaningfulTerms(fields.description)
+          return factTerms.length && !factTerms.every((term) => currentTerms.includes(term))
+        }).slice(0, 3)
+        const sharedPhrases = additions.map((fact) => {
+          if (normalizedKey(fact) === 'aluminio') return 'material de aluminio'
+          if (sharedApplications.includes(fact) || textFacts(entity, 'applications').includes(fact)) return `aplicaciones como ${naturalLower(fact)}`
+          return `características como ${naturalLower(fact)}`
+        })
+        description = additions.length
+          ? `${normalize(fields.description).replace(/[.!?…]+$/, '')}. En esta categoría, los productos comparten ${sharedPhrases.join(' y ')}.`
+          : null
+      } else {
+        const primary = `Descubre ${naturalSubject} para ${naturalLower(selectedApplication)}${feature ? `, con ${naturalLower(feature)}` : ''}.`
+        const categoryHasEvidence = selectedApplication !== 'proyectos de iluminación profesional'
+          || Boolean(feature)
+          || Boolean(commonMaterial(categoryProducts))
+        description = categoryHasEvidence ? boundedDescription(primary) : null
+      }
     } else {
-      description = productDescription(entity, productName(entity), category)
+      description = productDescription(entity, productName(entity), fields.description)
     }
+    const reviewRequired = !description
+    if (reviewRequired) description = fields.description || '(sin descripción específica)'
     proposal.push({
       key: 'description',
       label: 'Metadescripción',
       current: fields.description || '(sin descripción específica)',
       recommended: description,
+      reviewRequired,
       reason: type === 'category'
         ? 'Usa el propósito de la familia y solo características expresamente compartidas por sus productos, sin mezclar especificaciones individuales.'
-        : duplicateFields.includes('description') ? 'La metadescripción está duplicada; se distingue con características y aplicaciones documentadas.' : weakDescription ? 'El texto actual es poco informativo; se amplía con datos verificados del producto.' : 'Convierte especificaciones reales del producto en una frase comercial completa y las relaciona con sus aplicaciones documentadas.',
+        : reviewRequired ? 'No hay datos verificables suficientes para mejorar la descripción sin inventar información; conservar el texto y revisar manualmente.' : duplicateFields.includes('description') ? 'La metadescripción está duplicada; se conserva su contenido útil y se añaden características verificadas.' : weakDescription ? 'El texto actual es poco informativo; se amplía con datos verificados del producto.' : 'Convierte especificaciones reales del producto en una frase comercial completa y las relaciona con sus aplicaciones documentadas.',
       benefit: 'Aclara la utilidad de la página y su orientación profesional antes de que el cliente potencial la visite.',
     })
   }
