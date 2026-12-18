@@ -336,7 +336,7 @@ const valueForRow = (item, filter) => {
       return { id: normalizedValue(voltage), label: voltage }
     }
   }
-  if (filter.key === 'dimensions') {
+  if (filter.key === 'dimensions' || filter.key === 'section') {
     const dimensions = value.match(/^\s*(\d+(?:[.,]\d+)?)\s*(mm|cm)?\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*(mm|cm)?\s*$/i)
     if (!dimensions) return null
     const format = (number, unit) => {
@@ -492,6 +492,16 @@ const sortValues = (values) => values.sort((a, b) => {
   return a.label.localeCompare(b.label, 'es', { numeric: true })
 })
 
+const filtersForContext = (familyKey, config, trail = []) => {
+  const isNeonProfile = familyKey === 'profile'
+    && trail.some((category) => /neon|ne[oó]n/.test(labelKey(`${category.slug || ''} ${category.name || ''}`)))
+  if (!isNeonProfile) return config.filters
+  return [
+    ...config.filters,
+    filterDefinition('section', 'Sección del perfil', ['dimensiones exteriores', 'dimensiones', 'dimensión', 'dimension', 'medidas', 'sección', 'seccion']),
+  ]
+}
+
 export function catalogFilterFamily(family) {
   const slug = labelKey(family?.slug).replace(/\s/g, '-')
   const name = normalizeText(family?.name || '')
@@ -511,7 +521,7 @@ export function buildCatalogFilterGroups(products, family, trail = []) {
   const config = FAMILIES.find((item) => item.match(labelKey(family?.slug).replace(/\s/g, '-'), name))
   const allRecords = products.flatMap((product) => recordRows(product, familyKey).map((record) => ({ ...record, product })))
   const categoryText = normalizeText(trail.map((item) => `${item.name || ''} ${item.slug || ''}`).join(' '))
-  return config.filters.map((definition) => {
+  return filtersForContext(familyKey, config, trail).map((definition) => {
     const filter = { ...definition, familyName: familyKey }
     const values = new Map()
     allRecords.forEach((record) => valuesFor(record, filter).forEach((value) => {
@@ -530,14 +540,15 @@ export function buildCatalogFilterGroups(products, family, trail = []) {
   }).filter(Boolean)
 }
 
-export function catalogFilterDiagnostics(products, family) {
+export function catalogFilterDiagnostics(products, family, trail = []) {
   const familyKey = catalogFilterFamily(family)
   if (!familyKey) return []
   const config = FAMILIES.find((item) => item.match(labelKey(family?.slug).replace(/\s/g, '-'), normalizeText(family?.name || '')))
+  const filters = filtersForContext(familyKey, config, trail)
   const diagnostics = new Map()
   products.forEach((product) => {
     recordRows(product, familyKey).forEach((record) => {
-      config.filters.forEach((filter) => {
+      filters.forEach((filter) => {
         record.rows.forEach((item) => {
           if (!rowMatches(item, { ...filter, familyName: familyKey })) return
           const rawValue = clean(scalar(item.value))

@@ -208,6 +208,44 @@ test('registra valores dudosos para revisión sin transformarlos en opciones ni 
   assert.deepEqual(product, original)
 })
 
+test('perfiles de neón filtran por sección sin volver a mostrar dimensiones generales de perfiles', () => {
+  const products = [
+    { id: 'neon-6x12', specs: [
+      { label: 'Tipo de montaje', value: 'Superficie' },
+      { label: 'Acabado', value: 'Aluminio' },
+      { label: 'Dimensiones', value: '6 × 12', unit: 'mm' },
+      { label: 'Longitud', value: '2', unit: 'm' },
+    ] },
+    { id: 'neon-10x13', specs: [
+      { label: 'Tipo de montaje', value: 'Superficie' },
+      { label: 'Acabado', value: 'Aluminio' },
+      { label: 'Dimensiones', value: '10 × 13,5', unit: 'mm' },
+      { label: 'Longitud', value: '2', unit: 'm' },
+    ] },
+    { id: 'neon-12x13', specs: [
+      { label: 'Tipo de montaje', value: 'Superficie' },
+      { label: 'Acabado', value: 'Aluminio' },
+      { label: 'Dimensiones', value: '12 × 13', unit: 'mm' },
+      { label: 'Longitud', value: '2', unit: 'm' },
+    ] },
+    { id: 'neon-12x20', specs: [
+      { label: 'Tipo de montaje', value: 'Superficie' },
+      { label: 'Acabado', value: 'Aluminio' },
+      { label: 'Dimensiones', value: '12 × 20', unit: 'mm' },
+      { label: 'Longitud', value: '2', unit: 'm' },
+    ] },
+  ]
+  const family = { slug: 'perfiles', name: 'Perfiles' }
+  const rootTrail = [{ slug: 'perfiles', name: 'Perfiles' }]
+  const neonTrail = [...rootTrail, { slug: 'neon', name: 'Neón' }]
+  assert.deepEqual(buildCatalogFilterGroups(products, family, rootTrail), [])
+  const groups = buildCatalogFilterGroups(products, family, neonTrail)
+  assert.deepEqual(groups.map(({ key, label }) => [key, label]), [['section', 'Sección del perfil']])
+  assert.deepEqual(group(groups, 'section').values.map(({ label }) => label), [
+    '6 x 12 mm', '10 x 13,5 mm', '12 x 13 mm', '12 x 20 mm',
+  ])
+})
+
 test('neones normalizan unidades repetidas y descartan referencias como dimensiones', () => {
   const products = [
     { id: 'neon-a', specs: [
