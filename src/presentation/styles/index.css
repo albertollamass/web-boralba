@@ -17298,11 +17298,12 @@ textarea {
 }
 
 .product-page .product-technical-content .product-technical-strip .product-led-references-wrapper {
-  overflow-x: visible;
+  overflow-x: auto;
 }
 
 .product-page .product-technical-content .product-technical-strip .product-led-references-table {
-  width: 100%;
+  width: max-content;
+  max-width: 100%;
   min-width: 0 !important;
   table-layout: auto !important;
 }
