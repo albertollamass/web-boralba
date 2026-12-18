@@ -121,6 +121,8 @@ export default function Productos({ analytics }) {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [visibleProductCount, setVisibleProductCount] = useState(PRODUCTS_PAGE_SIZE)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [draftFilterState, setDraftFilterState] = useState({})
+  const filterButtonRef = useRef(null)
   const inputRef = useRef(null)
   const searchWrapRef = useRef(null)
   const drillRef = useRef(null)
@@ -303,39 +305,68 @@ export default function Productos({ analytics }) {
     () => normalizeCatalogFilterState(filterGroups, rawFilterState),
     [filterGroups, rawFilterState],
   )
+  useEffect(() => {
+    if (!filtersOpen) return undefined
+    setDraftFilterState(filterState)
+    const previousOverflow = document.body.style.overflow
+    const filterTrigger = filterButtonRef.current
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setFiltersOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown)
+      filterTrigger?.focus()
+    }
+  }, [filtersOpen, filterState])
   const filteredProducts = useMemo(
     () => filterCatalogProducts(showProducts.list, filterGroups, filterState),
     [showProducts.list, filterGroups, filterState],
+  )
+  const draftFilteredProducts = useMemo(
+    () => filterCatalogProducts(showProducts.list, filterGroups, draftFilterState),
+    [showProducts.list, filterGroups, draftFilterState],
   )
   const filterChips = useMemo(
     () => selectedCatalogFilterChips(filterGroups, filterState),
     [filterGroups, filterState],
   )
+  const draftFilterChips = useMemo(
+    () => selectedCatalogFilterChips(filterGroups, draftFilterState),
+    [filterGroups, draftFilterState],
+  )
   const availableFilterValues = useMemo(
     () => Object.fromEntries(filterGroups.map((group) => [
       group.key,
-      availableCatalogFilterValues(showProducts.list, filterGroups, filterState, group.key),
+      availableCatalogFilterValues(showProducts.list, filterGroups, draftFilterState, group.key),
     ])),
-    [showProducts.list, filterGroups, filterState],
+    [showProducts.list, filterGroups, draftFilterState],
   )
-  const updateFilter = (key, value, checked) => {
-    const next = { ...filterState }
-    const values = new Set(next[key] || [])
-    if (checked) values.add(value)
-    else values.delete(value)
-    if (values.size) next[key] = [...values]
-    else delete next[key]
+  const updateDraftFilter = (key, value, checked) => {
+    setDraftFilterState((current) => {
+      const next = { ...current }
+      const values = new Set(next[key] || [])
+      if (checked) values.add(value)
+      else values.delete(value)
+      if (values.size) next[key] = [...values]
+      else delete next[key]
+      return next
+    })
+  }
+  const applyDraftFilters = () => {
     const params = new URLSearchParams(searchParams)
-    if (Object.keys(next).length) params.set('f', JSON.stringify(next))
+    if (Object.keys(draftFilterState).length) params.set('f', JSON.stringify(draftFilterState))
     else params.delete('f')
     setSearchParams(params, { replace: true })
+    setFiltersOpen(false)
   }
   const clearFilters = () => {
     const params = new URLSearchParams(searchParams)
     params.delete('f')
     setSearchParams(params, { replace: true })
   }
-  const removeFilter = (key, value) => updateFilter(key, value, false)
 
   /* Resultados de búsqueda en todo el catálogo. */
   const searchResults = useMemo(() => {
@@ -497,31 +528,42 @@ export default function Productos({ analytics }) {
             </div>
           </div>
           {showProducts.list.length > 0 ? (
-            <>
-              <div className="pc-catalog-layout">
-                {filterGroups.length > 0 && <aside className={`pc-filter-panel${filtersOpen ? ' is-open' : ''}`} aria-label="Filtros técnicos">
-                  <button type="button" className="pc-filter-mobile-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>Filtros técnicos <span>{filterChips.length || ''}</span></button>
-                  <div className="pc-filter-content">
-                    <div className="pc-filter-heading"><strong>Filtrar por</strong>{filterChips.length > 0 && <button type="button" onClick={clearFilters}>Limpiar</button>}</div>
-                    {filterChips.length > 0 && <div className="pc-filter-active">{filterChips.map((chip) => <button type="button" key={`${chip.key}-${chip.value}`} onClick={() => removeFilter(chip.key, chip.value)} aria-label={`Eliminar filtro ${chip.label}`}>{chip.label}<span aria-hidden="true">×</span></button>)}</div>}
-                    {filterGroups.filter(({ key }) => (availableFilterValues[key] || []).length > 0 || (filterState[key] || []).length > 0).map(({ key, label, primary }) => <details className="pc-filter-group" key={key} open={primary}>
+            <div className="pc-catalog-results">
+              <div className="pc-catalog-toolbar">
+                <p className="pc-result-count" aria-live="polite">{filteredProducts.length} {filteredProducts.length === 1 ? 'producto' : 'productos'}</p>
+                {filterGroups.length > 0 && <button ref={filterButtonRef} type="button" className="pc-filter-trigger" aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 4v6M7 14v6" /></svg>
+                  <span>Filtrar</span>{filterChips.length > 0 && <span className="pc-filter-count">{filterChips.length}</span>}
+                </button>}
+              </div>
+              {filteredProducts.length > 0
+                ? <div className="pc-product-grid">{filteredProducts.slice(0, visibleProductCount).map((product) => <ProductTile key={product.id} product={product} label={displayName(active)} />)}</div>
+                : <div className="catalog-empty"><h3>No hay productos con estos filtros.</h3><button type="button" className="catalog-reset" onClick={clearFilters}>Limpiar filtros</button></div>}
+              {filteredProducts.length > visibleProductCount && <button type="button" className="btn btn-outline pc-load-more" onClick={() => setVisibleProductCount((count) => count + PRODUCTS_PAGE_SIZE)}>Cargar más productos</button>}
+              {filtersOpen && <>
+                <button type="button" className="pc-filter-backdrop" aria-label="Cerrar filtros" onClick={() => setFiltersOpen(false)} />
+                <aside className="pc-filter-drawer" role="dialog" aria-modal="true" aria-labelledby="pc-filter-title">
+                  <header className="pc-filter-drawer-head">
+                    <div><p className="home-eyebrow">Catálogo</p><h2 id="pc-filter-title">Filtros</h2></div>
+                    <button type="button" className="pc-filter-close" aria-label="Cerrar filtros" onClick={() => setFiltersOpen(false)}>×</button>
+                  </header>
+                  <div className="pc-filter-drawer-body">
+                    {draftFilterChips.length > 0 && <div className="pc-filter-active">{draftFilterChips.map((chip) => <span className="pc-filter-chip" key={`${chip.key}-${chip.value}`}>{chip.label}</span>)}</div>}
+                    {filterGroups.filter(({ key }) => (availableFilterValues[key] || []).length > 0 || (draftFilterState[key] || []).length > 0).map(({ key, label, primary }) => <details className="pc-filter-group" key={key} open={primary}>
                       <summary>{label}</summary>
                       <div className="pc-filter-options">{(availableFilterValues[key] || []).map(({ id, label: valueLabel, count }) => {
-                        const selected = (filterState[key] || []).includes(id)
-                        return <label key={id}><input type="checkbox" checked={selected} onChange={(event) => updateFilter(key, id, event.target.checked)} /><span>{valueLabel}</span><small>{count}</small></label>
+                        const selected = (draftFilterState[key] || []).includes(id)
+                        return <label key={id}><input type="checkbox" checked={selected} onChange={(event) => updateDraftFilter(key, id, event.target.checked)} /><span>{valueLabel}</span><small>{count}</small></label>
                       })}</div>
                     </details>)}
                   </div>
-                </aside>}
-                <div className="pc-catalog-results">
-                  <div className="pc-result-count" aria-live="polite">{filteredProducts.length} {filteredProducts.length === 1 ? 'producto' : 'productos'}</div>
-                  {filteredProducts.length > 0
-                    ? <div className="pc-product-grid">{filteredProducts.slice(0, visibleProductCount).map((product) => <ProductTile key={product.id} product={product} label={displayName(active)} />)}</div>
-                    : <div className="catalog-empty"><h3>No hay productos con estos filtros.</h3><button type="button" className="catalog-reset" onClick={clearFilters}>Limpiar filtros</button></div>}
-                  {filteredProducts.length > visibleProductCount && <button type="button" className="btn btn-outline pc-load-more" onClick={() => setVisibleProductCount((count) => count + PRODUCTS_PAGE_SIZE)}>Cargar más productos</button>}
-                </div>
-              </div>
-            </>
+                  <footer className="pc-filter-drawer-foot">
+                    <button type="button" className="pc-filter-clear" onClick={() => setDraftFilterState({})}>Borrar filtros</button>
+                    <button type="button" className="pc-filter-apply" onClick={applyDraftFilters}>Aplicar <span>({draftFilteredProducts.length})</span></button>
+                  </footer>
+                </aside>
+              </>}
+            </div>
           ) : (
             <div className="catalog-empty"><span>⌕</span><h3>Actualmente no hay productos disponibles en esta subcategoría.</h3><p>Puedes consultar otra opción o explorar el resto del catálogo.</p></div>
           )}
