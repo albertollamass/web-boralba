@@ -326,7 +326,7 @@ export default function ProductoDetalle({ analytics }) {
           {tabList.length > 0 && <section className="product-description"><div className="tabs">{tabList.map((tab) => <button type="button" key={tab.id} className={`tab${currentTab === tab.id ? ' active' : ''}`} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>)}</div><div className="desktop-tab-content">{panel({ ...tabList.find((tab) => tab.id === currentTab), id: currentTab })}</div><div className="mobile-accordion">{tabList.map((tab) => <div className={`accordion-item${currentTab === tab.id ? ' is-open' : ''}`} key={tab.id}><button type="button" className="accordion-trigger" onClick={() => setActiveTab(currentTab === tab.id ? '' : tab.id)} aria-expanded={currentTab === tab.id}>{tab.label}<span>{currentTab === tab.id ? '−' : '+'}</span></button>{currentTab === tab.id && panel(tab)}</div>)}</div></section>}
        </div>
         {example.image && !legacyExampleIsIntegrated && <section className="application-example product-section"><img src={example.image} alt={example.title || 'Ejemplo de aplicación'} role="button" tabIndex={0} onClick={(event) => openLightbox(example.image, event)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') openLightbox(example.image, event) }} /><div><p className="product-kicker">Ejemplo de aplicación</p><h2>{example.title}</h2>{example.description && <p>{example.description}</p>}{example.spaceType && <span className="space-label">{example.spaceType}</span>}{example.inspiration && <small>Imagen de inspiración</small>}</div></section>}
-          {compatible.length > 0 && <section className="product-section solution-section"><SectionHeading title="Completa tu instalación" text="Productos compatibles" /><div className={`solution-list solution-count-${Math.min(compatible.length, 4)}`}>{compatible.map(({ product: item, function: relationFunction, reason, recommended }) => <CompatibleSolutionItem key={item.id} item={item} relationFunction={relationFunction} reason={reason} recommended={recommended} analytics={analytics} />)}</div></section>}
+          {compatible.length > 0 && <CompatibleSolutionCarousel items={compatible} analytics={analytics} />}
        {similar.length > 0 && <section className="product-section related-products"><SectionHeading title="También te puede interesar" /><div className="grid grid-4">{similar.map((item) => <article className="similar-card" key={item.id}><Link to={productPath(item)}><div className="card-img"><img src={item.image || 'images/placeholder.svg'} alt={item.name} loading="lazy" /></div><div className="card-body"><h3>{item.name}</h3><div className="ref">{item.ref}</div></div></Link><label className="check"><input type="checkbox" checked={compareIds.includes(item.id)} onChange={() => toggleCompare(item.id)} /> Comparar</label></article>)}</div>{similar.length >= 2 && <button className="btn btn-outline compare-button" disabled={compareIds.length < 2} onClick={() => setShowComparison(true)}>Comparar seleccionados</button>}{showComparison && comparisonProducts.length >= 2 && <div className="comparison-wrap"><button className="comparison-close" onClick={() => setShowComparison(false)}>Cerrar</button><div className="comparison-scroll"><table className="comparison-table"><thead><tr><th>Especificación</th>{comparisonProducts.map((item) => <th key={item.id}>{item.name}</th>)}</tr></thead><tbody>{sharedSpecs.map((row) => <tr key={row.label}><th>{row.label}</th>{row.values.map((value, i) => <td key={i}>{value?.value ? `${value.value}${value.unit ? ` ${value.unit}` : ''}` : '—'}</td>)}</tr>)}</tbody></table></div></div>}</section>}
          <section className="technical-advice advisory-content"><div><h2>¿Necesitas ayuda para configurar tu instalación?</h2><p>Indícanos los metros, el tipo de espacio y el efecto de luz que buscas. Nuestro equipo técnico te ayudará a seleccionar el perfil, la tira LED y el sistema de alimentación adecuados.</p></div><div className="advice-contact"><Link to={`/contacto?productos=${product.ref || ''}`} className="btn btn-primary">Solicitar asesoramiento</Link><a href={`tel:${settings.phone}`} onClick={() => analytics?.track('click_phone', { location: 'product_advice' })}>{settings.phone}</a><a href={`mailto:${settings.email}`} onClick={() => analytics?.track('click_email', { location: 'product_advice' })}>{settings.email}</a>{settings.hours && <span>{settings.hours}</span>}</div></section>
      </div></main>{zoomImage && createPortal(<div className="image-lightbox" role="dialog" aria-modal="true" aria-label="Imagen ampliada" onClick={(event) => { if (event.target === event.currentTarget) closeLightbox() }}><button ref={lightboxCloseRef} type="button" aria-label="Cerrar imagen ampliada" onClick={(event) => { event.preventDefault(); event.stopPropagation(); closeLightbox() }}>×</button><img src={zoomImage} alt={`Imagen ampliada de ${product.name}`} /></div>, document.body)}
@@ -337,6 +337,29 @@ function SectionHeading({ title, text }) { return <div className="section-head l
 function TechnicalSpecTable({ specs }) { return <table className="spec-table"><tbody>{specs.map((spec, index) => <tr key={index}><th>{spec.label}</th><td>{spec.value}{spec.unit ? ` ${spec.unit}` : ''}</td></tr>)}</tbody></table> }
 function RichText({ text, as }) { const Tag = as || 'span'; return <Tag>{String(text).split(/\*\*(.+?)\*\*/g).map((part, i) => i % 2 === 1 ? <strong key={i}>{part}</strong> : part)}</Tag> }
 
+function CompatibleSolutionCarousel({ items, analytics }) {
+  const trackRef = useRef(null)
+  const scroll = (direction) => trackRef.current?.scrollBy({ left: direction * trackRef.current.clientWidth * 0.82, behavior: 'smooth' })
+  const moveWithKeyboard = (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    scroll(event.key === 'ArrowRight' ? 1 : -1)
+  }
+
+  return <section className="product-section solution-section solution-carousel-section">
+    <div className="solution-carousel-header">
+      <SectionHeading title="Completa tu instalación" text="Productos compatibles" />
+      {items.length > 1 && <div className="solution-carousel-controls" aria-label="Controles del carrusel">
+        <button type="button" aria-label="Productos anteriores" onClick={() => scroll(-1)}>←</button>
+        <button type="button" aria-label="Productos siguientes" onClick={() => scroll(1)}>→</button>
+      </div>}
+    </div>
+    <div className="solution-list solution-carousel-track" ref={trackRef} role="region" aria-label="Productos compatibles" tabIndex={0} onKeyDown={moveWithKeyboard}>
+      {items.map(({ product: item, function: relationFunction, reason, recommended }) => <CompatibleSolutionItem key={item.id} item={item} relationFunction={relationFunction} reason={reason} recommended={recommended} analytics={analytics} />)}
+    </div>
+  </section>
+}
+
 function CompatibleSolutionItem({ item, relationFunction, reason, recommended, analytics }) {
   const { addItem } = useQuote()
   const candidates = variantCandidates(item)
@@ -344,6 +367,7 @@ function CompatibleSolutionItem({ item, relationFunction, reason, recommended, a
   const [selected, setSelected] = useState(() => Object.fromEntries(groups.map((group) => [group.key, ''])))
   const [quantity, setQuantity] = useState(1)
   const [added, setAdded] = useState(false)
+  const [configuring, setConfiguring] = useState(false)
   const matching = candidates.filter((candidate) => Object.entries(selected).every(([key, value]) => !value || variantValue(candidate, key) === value))
   const selectedReference = variantReference(matching.length === 1 ? matching[0] : null) || (!candidates.length ? clean(item.ref) : '')
   const available = (group, value) => candidates.some((candidate) => Object.entries(selected).every(([key, option]) => key === group.key || !option || variantValue(candidate, key) === option) && variantValue(candidate, group.key) === value)
@@ -356,11 +380,20 @@ function CompatibleSolutionItem({ item, relationFunction, reason, recommended, a
     window.setTimeout(() => setAdded(false), 3500)
   }
 
+  const addButton = <button type="button" className="solution-add-button" onClick={addCompatibleToQuote} disabled={!selectedReference}>Añadir al presupuesto</button>
   return <article className="solution-item">
     <div className="solution-media"><img src={imageSrc(item.image) || 'images/placeholder.svg'} alt={item.name} loading="lazy" /></div>
-    <div className="solution-copy">{relationFunction && <div className="solution-function">{relationFunction}</div>}<h3>{item.name}</h3><div className="solution-reference">{item.ref && <p className="ref">Ref. {item.ref}</p>}<Link to={productPath(item)}>Ver producto <span aria-hidden="true">→</span></Link></div>{reason && <p>{reason}</p>}{recommended && <small>Recomendado</small>}
-      {groups.length > 0 && <div className="solution-options" aria-label={`Variantes de ${item.name}`}>{groups.map((group) => <div className="solution-option-group" key={group.key}><span>{group.label}</span><div>{group.values.map((value) => <button type="button" className={selected[group.key] === value ? 'is-active' : ''} key={value} disabled={!available(group, value)} aria-pressed={selected[group.key] === value} onClick={() => select(group.key, value)}>{value}</button>)}</div></div>)}</div>}
-      <div className="solution-quote-action"><label className="solution-quantity-label">Cantidad<span className="solution-quantity-stepper"><button type="button" aria-label="Reducir cantidad" onClick={() => setQuantity((current) => Math.max(1, current - 1))}>−</button><output aria-live="polite">{quantity}</output><button type="button" aria-label="Aumentar cantidad" onClick={() => setQuantity((current) => current + 1)}>+</button></span></label><button type="button" className="solution-add-button" onClick={addCompatibleToQuote} disabled={!selectedReference}>+ Añadir al presupuesto</button></div>
+    <div className="solution-copy">
+      <h3>{item.name}</h3>
+      <div className="solution-reference">{item.ref && <p className="ref">Ref. {item.ref}</p>}<Link to={productPath(item)}>Ver producto <span aria-hidden="true">→</span></Link></div>
+      {groups.length > 0
+        ? <button type="button" className="solution-configure-button" aria-expanded={configuring} onClick={() => setConfiguring((open) => !open)}>{configuring ? 'Cerrar configuración' : 'Configurar producto'}<span aria-hidden="true">{configuring ? '−' : '+'}</span></button>
+        : <div className="solution-direct-action">{addButton}</div>}
+      {groups.length > 0 && configuring && <div className="solution-config-panel">
+        {(relationFunction || reason || recommended) && <div className="solution-details-note">{relationFunction && <span>{relationFunction}</span>}{reason && <span>{reason}</span>}{recommended && <span>Recomendado</span>}</div>}
+        <div className="solution-options" aria-label={`Variantes de ${item.name}`}>{groups.map((group) => <div className="solution-option-group" key={group.key}><span>{group.label}</span><div>{group.values.map((value) => <button type="button" className={selected[group.key] === value ? 'is-active' : ''} key={value} disabled={!available(group, value)} aria-pressed={selected[group.key] === value} onClick={() => select(group.key, value)}>{value}</button>)}</div></div>)}</div>
+        <div className="solution-quote-action"><label className="solution-quantity-label">Cantidad<span className="solution-quantity-stepper"><button type="button" aria-label="Reducir cantidad" onClick={() => setQuantity((current) => Math.max(1, current - 1))}>−</button><output aria-live="polite">{quantity}</output><button type="button" aria-label="Aumentar cantidad" onClick={() => setQuantity((current) => current + 1)}>+</button></span></label>{addButton}</div>
+      </div>}
       {added && <span className="solution-added" role="status">✓ Añadido al presupuesto</span>}
     </div>
   </article>
