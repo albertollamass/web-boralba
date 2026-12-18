@@ -219,7 +219,7 @@ test('perfiles de neón filtran por sección sin volver a mostrar dimensiones ge
     { id: 'neon-10x13', specs: [
       { label: 'Tipo de montaje', value: 'Superficie' },
       { label: 'Acabado', value: 'Aluminio' },
-      { label: 'Dimensiones', value: '10 × 13,5', unit: 'mm' },
+      { label: 'Dimensiones', value: '10 × 13,5', unit: 'm' },
       { label: 'Longitud', value: '2', unit: 'm' },
     ] },
     { id: 'neon-12x13', specs: [
@@ -242,8 +242,10 @@ test('perfiles de neón filtran por sección sin volver a mostrar dimensiones ge
   const groups = buildCatalogFilterGroups(products, family, neonTrail)
   assert.deepEqual(groups.map(({ key, label }) => [key, label]), [['section', 'Sección del perfil']])
   assert.deepEqual(group(groups, 'section').values.map(({ label }) => label), [
-    '6 x 12 mm', '10 x 13,5 mm', '12 x 13 mm', '12 x 20 mm',
+    '6 x 12 mm', '12 x 13 mm', '12 x 20 mm',
   ])
+  assert.ok(catalogFilterDiagnostics(products, family, neonTrail)
+    .some(({ productId, reason }) => productId === 'neon-10x13' && reason === 'unparseable-dimensions'))
 })
 
 test('neones normalizan unidades repetidas y descartan referencias como dimensiones', () => {

@@ -565,7 +565,7 @@ export function catalogFilterDiagnostics(products, family, trail = []) {
             reason = `unclassified-finish-fragment:${unknownFinishParts(rawValue).join(',')}`
           } else if (filter.key === 'length' && !parseLengthValues(item).length) {
             reason = 'unparseable-length'
-          } else if (filter.key === 'dimensions' && !valueForRow(item, filter)) {
+          } else if ((filter.key === 'dimensions' || filter.key === 'section') && !valueForRow(item, filter)) {
             reason = 'unparseable-dimensions'
           }
           if (!reason) return
