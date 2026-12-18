@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCategories } from '../../application/catalog/CategoriesContext'
 import { useProducts } from '../../application/catalog/ProductsContext'
@@ -308,17 +309,31 @@ export default function Productos({ analytics }) {
   useEffect(() => {
     if (!filtersOpen) return undefined
     setDraftFilterState(filterState)
-    const previousOverflow = document.body.style.overflow
+    const scrollY = window.scrollY
+    const bodyStyles = {
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width,
+      overflow: document.body.style.overflow,
+    }
     const filterTrigger = filterButtonRef.current
+    document.body.style.position = 'fixed'
+    document.body.style.top = `-${scrollY}px`
+    document.body.style.left = '0'
+    document.body.style.right = '0'
+    document.body.style.width = '100%'
     document.body.style.overflow = 'hidden'
     const onKeyDown = (event) => {
       if (event.key === 'Escape') setFiltersOpen(false)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
-      document.body.style.overflow = previousOverflow
+      Object.assign(document.body.style, bodyStyles)
+      window.scrollTo(0, scrollY)
       document.removeEventListener('keydown', onKeyDown)
-      filterTrigger?.focus()
+      filterTrigger?.focus({ preventScroll: true })
     }
   }, [filtersOpen, filterState])
   const filteredProducts = useMemo(
@@ -540,7 +555,7 @@ export default function Productos({ analytics }) {
                 ? <div className="pc-product-grid">{filteredProducts.slice(0, visibleProductCount).map((product) => <ProductTile key={product.id} product={product} label={displayName(active)} />)}</div>
                 : <div className="catalog-empty"><h3>No hay productos con estos filtros.</h3><button type="button" className="catalog-reset" onClick={clearFilters}>Limpiar filtros</button></div>}
               {filteredProducts.length > visibleProductCount && <button type="button" className="btn btn-outline pc-load-more" onClick={() => setVisibleProductCount((count) => count + PRODUCTS_PAGE_SIZE)}>Cargar más productos</button>}
-              {filtersOpen && <>
+              {filtersOpen && createPortal(<>
                 <button type="button" className="pc-filter-backdrop" aria-label="Cerrar filtros" onClick={() => setFiltersOpen(false)} />
                 <aside className="pc-filter-drawer" role="dialog" aria-modal="true" aria-labelledby="pc-filter-title">
                   <header className="pc-filter-drawer-head">
@@ -562,7 +577,7 @@ export default function Productos({ analytics }) {
                     <button type="button" className="pc-filter-apply" onClick={applyDraftFilters}>Aplicar <span>({draftFilteredProducts.length})</span></button>
                   </footer>
                 </aside>
-              </>}
+              </>, document.body)}
             </div>
           ) : (
             <div className="catalog-empty"><span>⌕</span><h3>Actualmente no hay productos disponibles en esta subcategoría.</h3><p>Puedes consultar otra opción o explorar el resto del catálogo.</p></div>
