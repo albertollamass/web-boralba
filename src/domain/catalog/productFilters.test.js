@@ -241,6 +241,7 @@ test('perfiles de neón filtran por sección sin volver a mostrar dimensiones ge
   assert.deepEqual(buildCatalogFilterGroups(products, family, rootTrail), [])
   const groups = buildCatalogFilterGroups(products, family, neonTrail)
   assert.deepEqual(groups.map(({ key, label }) => [key, label]), [['section', 'Sección del perfil']])
+  assert.equal(group(groups, 'section').primary, true)
   assert.deepEqual(group(groups, 'section').values.map(({ label }) => label), [
     '6 x 12 mm', '12 x 13 mm', '12 x 20 mm',
   ])

@@ -498,7 +498,7 @@ const filtersForContext = (familyKey, config, trail = []) => {
   if (!isNeonProfile) return config.filters
   return [
     ...config.filters,
-    filterDefinition('section', 'Sección del perfil', ['dimensiones exteriores', 'dimensiones', 'dimensión', 'dimension', 'medidas', 'sección', 'seccion']),
+    filterDefinition('section', 'Sección del perfil', ['dimensiones exteriores', 'dimensiones', 'dimensión', 'dimension', 'medidas', 'sección', 'seccion'], { primary: true }),
   ]
 }
 
