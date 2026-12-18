@@ -17360,3 +17360,42 @@ textarea {
     font-weight: 600;
   }
 }
+
+/* Opciones de variantes: controles más claros y con selección visible. */
+.product-page .product-technical-led .product-filter-buttons {
+  gap: 8px;
+}
+
+.product-page .product-technical-led .product-filter-button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid #d5d5d2;
+  border-radius: 6px;
+  background: #fff;
+  color: #242424;
+  font-size: .82rem;
+  font-weight: 500;
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.product-page .product-technical-led .product-filter-button:hover {
+  border-color: #9b1c20;
+  background: #fff8f8;
+  color: #8d171b;
+}
+
+.product-page .product-technical-led .product-filter-button.is-active {
+  border-color: #991b1f;
+  background: #991b1f;
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(89 16 19 / 20%);
+}
+
+.product-page .product-technical-led .product-filter-button:focus-visible {
+  outline: 3px solid rgb(153 27 31 / 28%);
+  outline-offset: 2px;
+}
+
+.product-page .product-technical-led .product-filter-button.is-active .product-finish-swatch {
+  box-shadow: 0 0 0 2px #fff;
+}
