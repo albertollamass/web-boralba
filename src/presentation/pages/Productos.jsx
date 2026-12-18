@@ -10,6 +10,13 @@ import { categoryForCatalogFilter, productsForCategory } from '../../domain/cata
 import { seoFields } from '../../domain/site/seo.js'
 import '../styles/catalog.css'
 import { productPath } from '../../domain/catalog/slug'
+import {
+  availableCatalogFilterValues,
+  buildCatalogFilterGroups,
+  filterCatalogProducts,
+  normalizeCatalogFilterState,
+  selectedCatalogFilterChips,
+} from '../../domain/catalog/productFilters.js'
 
 /* Primer nivel de navegación: todo lo que cuelga de la raíz en Firebase.
    Las categorías nuevas aparecen solas, sin tocar código. */
@@ -27,6 +34,7 @@ const FAMILY_EDITORIAL_NAMES = {
   'pantalla-estanca': 'Pantalla estanca',
 }
 const displayName = (category) => (category ? FAMILY_EDITORIAL_NAMES[category.slug] || category.name : '')
+const PRODUCTS_PAGE_SIZE = 24
 
 /* Assets editoriales únicos para las familias base del catálogo. Las categorías nuevas
    siguen usando siempre la imagen que se haya definido desde administración. */
@@ -111,6 +119,8 @@ export default function Productos({ analytics }) {
   const routeCategory = isCanonicalCategoryRoute ? getCategory(categoryRouteSlug) : null
   const [input, setInput] = useState(q)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const [visibleProductCount, setVisibleProductCount] = useState(PRODUCTS_PAGE_SIZE)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const inputRef = useRef(null)
   const searchWrapRef = useRef(null)
   const drillRef = useRef(null)
@@ -240,6 +250,7 @@ export default function Productos({ analytics }) {
   }, [family, rawDeep, descendantSets])
 
   const active = deep || family
+  useEffect(() => { setVisibleProductCount(PRODUCTS_PAGE_SIZE) }, [active?.slug, q])
   const canonicalCategorySlug = !normalizeText(q) && g
     ? categoryForCatalogFilter(categories, { familySlug: g, categorySlug: c })
     : null
@@ -280,6 +291,51 @@ export default function Productos({ analytics }) {
     const list = productsIn(active.slug)
     return { visible: list.length > 0, list }
   }, [active, productsIn])
+  const rawFilterState = useMemo(() => {
+    try { return JSON.parse(searchParams.get('f') || '{}') } catch { return {} }
+  }, [searchParams])
+  const filterTrail = useMemo(() => active ? getBreadcrumb(active.slug) : [], [active, getBreadcrumb])
+  const filterGroups = useMemo(
+    () => buildCatalogFilterGroups(showProducts.list, family, filterTrail),
+    [showProducts.list, family, filterTrail],
+  )
+  const filterState = useMemo(
+    () => normalizeCatalogFilterState(filterGroups, rawFilterState),
+    [filterGroups, rawFilterState],
+  )
+  const filteredProducts = useMemo(
+    () => filterCatalogProducts(showProducts.list, filterGroups, filterState),
+    [showProducts.list, filterGroups, filterState],
+  )
+  const filterChips = useMemo(
+    () => selectedCatalogFilterChips(filterGroups, filterState),
+    [filterGroups, filterState],
+  )
+  const availableFilterValues = useMemo(
+    () => Object.fromEntries(filterGroups.map((group) => [
+      group.key,
+      availableCatalogFilterValues(showProducts.list, filterGroups, filterState, group.key),
+    ])),
+    [showProducts.list, filterGroups, filterState],
+  )
+  const updateFilter = (key, value, checked) => {
+    const next = { ...filterState }
+    const values = new Set(next[key] || [])
+    if (checked) values.add(value)
+    else values.delete(value)
+    if (values.size) next[key] = [...values]
+    else delete next[key]
+    const params = new URLSearchParams(searchParams)
+    if (Object.keys(next).length) params.set('f', JSON.stringify(next))
+    else params.delete('f')
+    setSearchParams(params, { replace: true })
+  }
+  const clearFilters = () => {
+    const params = new URLSearchParams(searchParams)
+    params.delete('f')
+    setSearchParams(params, { replace: true })
+  }
+  const removeFilter = (key, value) => updateFilter(key, value, false)
 
   /* Resultados de búsqueda en todo el catálogo. */
   const searchResults = useMemo(() => {
@@ -441,7 +497,31 @@ export default function Productos({ analytics }) {
             </div>
           </div>
           {showProducts.list.length > 0 ? (
-            <div className="pc-product-grid">{showProducts.list.map((product) => <ProductTile key={product.id} product={product} label={displayName(active)} />)}</div>
+            <>
+              <div className="pc-catalog-layout">
+                {filterGroups.length > 0 && <aside className={`pc-filter-panel${filtersOpen ? ' is-open' : ''}`} aria-label="Filtros técnicos">
+                  <button type="button" className="pc-filter-mobile-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>Filtros técnicos <span>{filterChips.length || ''}</span></button>
+                  <div className="pc-filter-content">
+                    <div className="pc-filter-heading"><strong>Filtrar por</strong>{filterChips.length > 0 && <button type="button" onClick={clearFilters}>Limpiar</button>}</div>
+                    {filterChips.length > 0 && <div className="pc-filter-active">{filterChips.map((chip) => <button type="button" key={`${chip.key}-${chip.value}`} onClick={() => removeFilter(chip.key, chip.value)} aria-label={`Eliminar filtro ${chip.label}`}>{chip.label}<span aria-hidden="true">×</span></button>)}</div>}
+                    {filterGroups.filter(({ key }) => (availableFilterValues[key] || []).length > 0 || (filterState[key] || []).length > 0).map(({ key, label, primary }) => <details className="pc-filter-group" key={key} open={primary}>
+                      <summary>{label}</summary>
+                      <div className="pc-filter-options">{(availableFilterValues[key] || []).map(({ id, label: valueLabel, count }) => {
+                        const selected = (filterState[key] || []).includes(id)
+                        return <label key={id}><input type="checkbox" checked={selected} onChange={(event) => updateFilter(key, id, event.target.checked)} /><span>{valueLabel}</span><small>{count}</small></label>
+                      })}</div>
+                    </details>)}
+                  </div>
+                </aside>}
+                <div className="pc-catalog-results">
+                  <div className="pc-result-count" aria-live="polite">{filteredProducts.length} {filteredProducts.length === 1 ? 'producto' : 'productos'}</div>
+                  {filteredProducts.length > 0
+                    ? <div className="pc-product-grid">{filteredProducts.slice(0, visibleProductCount).map((product) => <ProductTile key={product.id} product={product} label={displayName(active)} />)}</div>
+                    : <div className="catalog-empty"><h3>No hay productos con estos filtros.</h3><button type="button" className="catalog-reset" onClick={clearFilters}>Limpiar filtros</button></div>}
+                  {filteredProducts.length > visibleProductCount && <button type="button" className="btn btn-outline pc-load-more" onClick={() => setVisibleProductCount((count) => count + PRODUCTS_PAGE_SIZE)}>Cargar más productos</button>}
+                </div>
+              </div>
+            </>
           ) : (
             <div className="catalog-empty"><span>⌕</span><h3>Actualmente no hay productos disponibles en esta subcategoría.</h3><p>Puedes consultar otra opción o explorar el resto del catálogo.</p></div>
           )}
@@ -460,7 +540,10 @@ export default function Productos({ analytics }) {
         <Link className="pc-section-link" to="/productos">Explorar familias <i>→</i></Link>
       </header>
       {searchResults.length > 0 ? (
-        <div className="pc-product-grid">{searchResults.map((product) => <ProductTile key={product.id} product={product} label={product.categoryName} />)}</div>
+        <>
+          <div className="pc-product-grid">{searchResults.slice(0, visibleProductCount).map((product) => <ProductTile key={product.id} product={product} label={product.categoryName} />)}</div>
+          {searchResults.length > visibleProductCount && <button type="button" className="btn btn-outline" onClick={() => setVisibleProductCount((count) => count + PRODUCTS_PAGE_SIZE)}>Cargar más productos</button>}
+        </>
       ) : (
         <div className="catalog-empty"><span>⌕</span><h3>No hemos encontrado resultados para «{q}».</h3><p>Revisa la ortografía o prueba con un término más general.</p><Link to="/productos" className="pc-button">Ver todas las familias</Link></div>
       )}
@@ -472,7 +555,7 @@ export default function Productos({ analytics }) {
   }
 
   return (
-    <main className="catalog-page pc-page">
+    <main className={`catalog-page pc-page${active ? ' is-category' : ''}`}>
       <Seo
         title={canonicalCategory ? `${canonicalCategory.name} — Iluminación LED` : 'Productos — Iluminación LED profesional Boralba'}
         description={canonicalCategory
@@ -581,7 +664,7 @@ export default function Productos({ analytics }) {
           searchView
         ) : (
           <>
-            {familyIndex}
+            {!active && familyIndex}
             {drill}
           </>
         )}

@@ -10,7 +10,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "node scripts/generate-sitemap.mjs && node scripts/generate-deployment-status.mjs && vite build && node scripts/generate-static-routes.mjs",
     "lint": "oxlint",
-    "test": "node --test src/domain/catalog/categoryTree.test.js src/domain/catalog/redirectEquivalence.test.mjs src/domain/site/seoOptimization.test.js src/infrastructure/seo/redirects.test.js src/infrastructure/seo/redirectProposalImport.test.js",
+    "test": "node --test src/domain/catalog/categoryTree.test.js src/domain/catalog/productFilters.test.js src/domain/catalog/redirectEquivalence.test.mjs src/domain/site/seoOptimization.test.js src/infrastructure/seo/redirects.test.js src/infrastructure/seo/redirectProposalImport.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
