@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import FamilyCarousel from '../components/FamilyCarousel'
 import Reveal from '../components/Reveal'
@@ -36,39 +36,7 @@ export default function Home({ analytics }) {
   const projects = HOME_PROJECT_SLUGS.map((slug) => PROJECTS.find((p) => p.slug === slug)).filter(Boolean)
   const videoRef = useRef(null)
   const ctaRef = useRef(null)
-  const productsHeadingRef = useRef(null)
   const projectsImageRef = useRef(null)
-  const productsHeadingOffsetRef = useRef(0)
-  const [productsHeadingOffset, setProductsHeadingOffset] = useState(0)
-
-  useEffect(() => {
-    const heading = productsHeadingRef.current
-    const projectImage = projectsImageRef.current
-    if (!heading || !projectImage) return
-
-    let frame = 0
-    const alignHeading = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const currentOffset = productsHeadingOffsetRef.current
-        const unshiftedHeadingLeft = heading.getBoundingClientRect().left - currentOffset
-        const offset = projectImage.getBoundingClientRect().left - unshiftedHeadingLeft
-        productsHeadingOffsetRef.current = offset
-        setProductsHeadingOffset(offset)
-      })
-    }
-
-    alignHeading()
-    window.addEventListener('resize', alignHeading)
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(alignHeading)
-    observer?.observe(heading)
-    observer?.observe(projectImage)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('resize', alignHeading)
-      observer?.disconnect()
-    }
-  }, [])
 
   useEffect(() => {
     const video = videoRef.current
@@ -197,13 +165,8 @@ export default function Home({ analytics }) {
         <section className="home-section home-section--products">
         <div className="container">
           <div className="home-products-layout">
-            <div
-              ref={productsHeadingRef}
-              className="home-products-intro"
-              style={{ '--products-heading-offset': `${productsHeadingOffset}px` }}
-            >
+            <div className="home-products-intro">
               <Reveal>
-                <p className="home-eyebrow">Producto</p>
                 <h2>Nuestros productos</h2>
               </Reveal>
               <Reveal delay={100}>

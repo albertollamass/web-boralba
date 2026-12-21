@@ -1,90 +1,130 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
-function getCardsPerPage() {
-  if (typeof window === 'undefined') return 3
-  if (window.matchMedia('(max-width: 640px)').matches) return 1
-  if (window.matchMedia('(max-width: 960px)').matches) return 2
-  return 3
-}
+const SPEED = 22
 
 export default function FamilyCarousel({ families, getCatImage }) {
-  const [cardsPerPage, setCardsPerPage] = useState(getCardsPerPage)
-  const [page, setPage] = useState(0)
-  const pageCount = Math.ceil(families.length / cardsPerPage)
+  const viewportRef = useRef(null)
+  const trackRef = useRef(null)
+  const offset = useRef(0)
+  const dragging = useRef(false)
+  const moved = useRef(false)
+  const startX = useRef(0)
+  const startOffset = useRef(0)
+
+  const moveTrack = useCallback((nextOffset) => {
+    const track = trackRef.current
+    if (!track?.firstElementChild) return
+    const cards = track.querySelectorAll('.home-family-card')
+    const loop = cards[families.length]?.offsetLeft - cards[0]?.offsetLeft
+    if (!loop) return
+    nextOffset = ((nextOffset % loop) + loop) % loop
+    offset.current = nextOffset
+    track.style.transform = `translate3d(${-nextOffset}px, 0, 0)`
+  }, [families.length])
 
   useEffect(() => {
-    const updateCardsPerPage = () => setCardsPerPage(getCardsPerPage())
-    window.addEventListener('resize', updateCardsPerPage)
-    return () => window.removeEventListener('resize', updateCardsPerPage)
-  }, [])
+    const viewport = viewportRef.current
+    const track = trackRef.current
+    if (!viewport || !track || families.length < 2) return
 
-  useEffect(() => {
-    setPage((currentPage) => Math.min(currentPage, Math.max(pageCount - 1, 0)))
-  }, [pageCount])
+    let frame
+    let previous = performance.now()
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+    const tick = (now) => {
+      if (!dragging.current && !viewport.matches(':hover') && !reduced.matches) {
+        moveTrack(offset.current + Math.min(now - previous, 50) / 1000 * SPEED)
+      }
+      previous = now
+      frame = requestAnimationFrame(tick)
+    }
+    const onMouseMove = (event) => {
+      if (!dragging.current) return
+      const distance = startX.current - event.clientX
+      if (Math.abs(distance) > 5) moved.current = true
+      if (moved.current) moveTrack(startOffset.current + distance)
+    }
+    const onMouseUp = () => {
+      if (!dragging.current) return
+      dragging.current = false
+      viewport.classList.remove('is-dragging')
+      if (moved.current) window.setTimeout(() => { moved.current = false }, 0)
+    }
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+    frame = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+  }, [families.length, moveTrack])
 
   if (!families.length) return null
 
-  const visibleFamilies = families.slice(page * cardsPerPage, (page + 1) * cardsPerPage)
+  const onPointerDown = (event) => {
+    if (event.pointerType === 'mouse') return
+    dragging.current = true
+    moved.current = false
+    startX.current = event.clientX
+    startOffset.current = offset.current
+  }
+  const onPointerMove = (event) => {
+    if (!dragging.current) return
+    const distance = startX.current - event.clientX
+    if (Math.abs(distance) > 5) moved.current = true
+    if (moved.current) {
+      moveTrack(startOffset.current + distance)
+    }
+  }
+  const endDrag = (event) => {
+    dragging.current = false
+    viewportRef.current?.classList.remove('is-dragging')
+    if (event?.pointerId != null && viewportRef.current?.hasPointerCapture?.(event.pointerId)) {
+      viewportRef.current.releasePointerCapture(event.pointerId)
+    }
+    if (moved.current) window.setTimeout(() => { moved.current = false }, 0)
+  }
+  const onMouseDown = (event) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    dragging.current = true
+    moved.current = false
+    startX.current = event.clientX
+    startOffset.current = offset.current
+    viewportRef.current.classList.add('is-dragging')
+  }
 
   return (
-    <div className="home-products-carousel" aria-label="Familias de productos">
-      {pageCount > 1 && (
-        <div className="home-products-controls">
-          <span className="home-products-count">{page + 1} / {pageCount}</span>
-          <div className="home-products-arrows">
-            <button
-              type="button"
-              className="home-products-arrow"
-              onClick={() => setPage((currentPage) => Math.max(currentPage - 1, 0))}
-              disabled={page === 0}
-              aria-label="Familias anteriores"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
-            </button>
-            <button
-              type="button"
-              className="home-products-arrow"
-              onClick={() => setPage((currentPage) => Math.min(currentPage + 1, pageCount - 1))}
-              disabled={page === pageCount - 1}
-              aria-label="Siguientes familias"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="home-products-grid">
-        {visibleFamilies.map((family) => (
-          <article className="home-family-card" key={family.slug}>
-            <Link to={`/categoria/${encodeURIComponent(family.slug)}/`} className="home-family-card-link" aria-label={`Ver gama ${family.name}`}>
+    <div ref={viewportRef} className="home-products-carousel" aria-label="Familias de productos" tabIndex={0}
+      onMouseDown={onMouseDown} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag}
+      onPointerCancel={endDrag} onKeyDown={(event) => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault()
+          const track = trackRef.current
+          const step = track.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || '0')
+          moveTrack(offset.current + (event.key === 'ArrowRight' ? step : -step))
+        }
+      }}>
+      <div ref={trackRef} className="home-products-grid">
+        {[...families, ...families, ...families].map((family, index) => (
+          <article className="home-family-card" key={`${family.slug}-${index}`}>
+            <Link to={`/categoria/${encodeURIComponent(family.slug)}/`} className="home-family-card-link"
+              aria-label={`Ver gama ${family.name}`} onClick={(event) => {
+                if (moved.current) {
+                  event.preventDefault()
+                  moved.current = false
+                }
+              }}>
               <div className="home-product-image">
                 <img src={getCatImage(family.slug)} alt={family.name} loading="lazy" draggable={false} />
               </div>
-              <div className="home-family-card-info">
-                <h3>{family.name}</h3>
-                <span className="home-family-card-cta">Ver gama <span aria-hidden="true">→</span></span>
-              </div>
+              <div className="home-family-card-info"><h3>{family.name}</h3></div>
             </Link>
           </article>
         ))}
       </div>
-
-      {pageCount > 1 && (
-        <div className="home-products-pagination" aria-label="Seleccionar página de familias">
-          {Array.from({ length: pageCount }, (_, index) => (
-            <button
-              key={index}
-              type="button"
-              className={index === page ? 'is-active' : ''}
-              onClick={() => setPage(index)}
-              aria-label={`Mostrar página ${index + 1}`}
-              aria-current={index === page ? 'page' : undefined}
-            />
-          ))}
-        </div>
-      )}
     </div>
   )
 }

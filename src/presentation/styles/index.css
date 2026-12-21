@@ -8527,8 +8527,9 @@ body:not(:has(.redesign-home)) .flyout {
   font-size: clamp(1.8rem, 3.15vw, 2.8rem);
 }
 .home-section--products .container {
-  max-width: 1280px;
-  padding-inline: clamp(24px, 3vw, 32px);
+  width: 100%;
+  max-width: none;
+  padding-inline: 0;
 }
 .home-products-layout {
   display: block;
@@ -8538,13 +8539,8 @@ body:not(:has(.redesign-home)) .flyout {
   align-items: flex-end;
   justify-content: space-between;
   width: 100%;
-  margin-bottom: 32px;
-}
-@media (min-width: 961px) {
-  .home-products-intro {
-    position: relative;
-    left: var(--products-heading-offset, 0px);
-  }
+  margin-bottom: 20px;
+  padding-inline: clamp(24px, 2.2vw, 32px);
 }
 .home-products-intro .reveal {
   width: auto;
@@ -8564,6 +8560,23 @@ body:not(:has(.redesign-home)) .flyout {
 }
 .home-products-carousel {
   width: 100%;
+  overflow: hidden;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-y;
+  overscroll-behavior-inline: contain;
+  outline-offset: 4px;
+}
+.home-products-carousel::-webkit-scrollbar { display: none; }
+.home-products-carousel.is-dragging { cursor: grabbing; }
+.home-products-carousel .home-products-grid {
+  display: flex;
+  width: max-content;
+  margin: 0;
+  will-change: transform;
+  gap: 10px;
+  padding-inline: clamp(24px, 2.2vw, 32px);
 }
 .home-products-controls {
   display: flex;
@@ -8621,6 +8634,7 @@ body:not(:has(.redesign-home)) .flyout {
   }
 }
 .home-family-card {
+  flex: 0 0 clamp(300px, 25vw, 480px);
   min-width: 0;
 }
 .home-family-card-link {
@@ -8628,25 +8642,25 @@ body:not(:has(.redesign-home)) .flyout {
   color: inherit;
 }
 .home-product-image {
-  aspect-ratio: 5 / 4;
+  aspect-ratio: 5 / 6;
   display: grid;
   place-items: center;
   overflow: hidden;
   background: #fff;
-  padding: 5%;
+  padding: 0;
 }
 .home-product-image img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
 }
 .home-family-card-info {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  padding-top: 12px;
+  gap: 0;
+  padding-top: 9px;
 }
 .home-family-card h3 {
   margin: 0;
@@ -8662,6 +8676,14 @@ body:not(:has(.redesign-home)) .flyout {
   font-size: .78rem;
   font-weight: 600;
   white-space: nowrap;
+}
+@media (max-width: 960px) {
+  .home-family-card { flex-basis: 42vw; }
+}
+@media (max-width: 640px) {
+  .home-section--products { margin-top: 42px; }
+  .home-products-intro { margin-bottom: 16px; }
+  .home-family-card { flex-basis: min(78vw, 350px); }
 }
 .home-family-card-cta span {
   display: inline-block;
