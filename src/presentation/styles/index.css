@@ -17493,3 +17493,25 @@ textarea {
 .product-page .product-technical-led .product-filter-button.is-active .product-finish-swatch {
   box-shadow: 0 0 0 2px #fff;
 }
+
+/* La cabecera pública comparte el eje lateral del contenido a ancho completo. */
+.bh-inner {
+  max-width: none;
+  padding-inline: 32px;
+}
+@media (max-width: 1024px) {
+  .bh-inner { padding-inline: 24px; }
+}
+@media (max-width: 380px) {
+  .bh-inner { padding-inline: 16px; }
+}
+@media (max-width: 380px) {
+  body:has(.pc-page) .bh-inner,
+  body:has(.product-page) .bh-inner {
+    gap: 8px;
+  }
+  body:has(.pc-page) .bh-logo img,
+  body:has(.product-page) .bh-logo img {
+    height: 28px;
+  }
+}

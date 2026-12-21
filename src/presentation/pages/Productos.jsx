@@ -468,8 +468,7 @@ export default function Productos({ analytics }) {
     <section className="pc-families" aria-labelledby="pc-families-title">
       <header className="pc-sec-head">
         <div>
-          <p className="home-eyebrow">Nuestras familias</p>
-          <h2 id="pc-families-title">Descubre nuestras gamas.</h2>
+          <h2 id="pc-families-title" className="pc-visually-hidden">Familias de productos</h2>
         </div>
         <Link className="pc-section-link" to="/productos">Ver todo el catálogo <i>→</i></Link>
       </header>
@@ -493,21 +492,6 @@ export default function Productos({ analytics }) {
 
   const drill = family && (
     <section className="pc-drill" id={`categoria-bloque-${active?.slug || family.slug}`} ref={drillRef} aria-labelledby="pc-drill-title">
-      <nav className="pc-drill-crumb" aria-label="Ruta de navegación">
-        <Link to="/">Inicio</Link><span>/</span>
-        <Link to="/productos">Productos</Link>
-        {crumbItems.map((item, index) => (
-          <Fragment key={item.slug}>
-            <span>/</span>
-            {index === crumbItems.length - 1 ? (
-              <span className="is-current">{displayName(item)}</span>
-            ) : (
-              <Link to={`/categoria/${encodeURIComponent(item.slug)}/`} onClick={() => { scrollPendingRef.current = true }}>{displayName(item)}</Link>
-            )}
-          </Fragment>
-        ))}
-      </nav>
-
       <header className="pc-drill-head">
         <p className="home-eyebrow">Gama</p>
         <h2 id="pc-drill-title">{displayName(family)}</h2>
@@ -519,6 +503,15 @@ export default function Productos({ analytics }) {
           <div className="pc-level" key={level.slug}>
             <p className="pc-level-label">{level.slug === family.slug ? 'Subcategorías' : level.name}</p>
             <div className="pc-chips">
+              {level.slug === family.slug && (
+                <button
+                  type="button"
+                  className={`pc-chip${active?.slug === family.slug ? ' is-active' : ''}`}
+                  onClick={() => selectCategory(family.slug)}
+                >
+                  Todos
+                </button>
+              )}
               {children.map((child) => (
                 <button
                   type="button"
@@ -546,6 +539,7 @@ export default function Productos({ analytics }) {
             <div className="pc-catalog-results">
               <div className="pc-catalog-toolbar">
                 <p className="pc-result-count" aria-live="polite">{filteredProducts.length} {filteredProducts.length === 1 ? 'producto' : 'productos'}</p>
+                {family && catalogSearch()}
                 {filterGroups.length > 0 && <button ref={filterButtonRef} type="button" className="pc-filter-trigger" aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 4v6M7 14v6" /></svg>
                   <span>Filtrar</span>{filterChips.length > 0 && <span className="pc-filter-count">{filterChips.length}</span>}
@@ -607,6 +601,74 @@ export default function Productos({ analytics }) {
     </section>
   )
 
+  function catalogSearch() {
+    return (
+    <div className="pc-search pc-search-inline" ref={searchWrapRef}>
+      <form className="pc-search-bar" onSubmit={commitSearch} role="search" aria-label="Buscar en el catálogo">
+        <input
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(event) => { setInput(event.target.value); setSuggestionsOpen(true) }}
+          onFocus={() => input.trim() && setSuggestionsOpen(true)}
+          onKeyDown={(event) => { if (event.key === 'Escape') setSuggestionsOpen(false) }}
+          placeholder="Buscar productos, referencias o categorías…"
+          aria-label="Buscar productos, referencias o categorías"
+        />
+        {input && <button type="button" className="pc-search-clear" onClick={() => { setInput(''); inputRef.current?.focus() }} aria-label="Borrar búsqueda">×</button>}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+      </form>
+      {suggestionsVisible && (
+        <div className="pc-search-dd">
+          {liveCategories.length > 0 && (
+            <div className="pc-search-dd-group">
+              <span className="pc-search-dd-label">Categorías</span>
+              {liveCategories.map((category) => {
+                const info = inputKind(category.slug)
+                return (
+                  <button type="button" key={category.slug} className="pc-search-dd-item" onClick={() => { setSuggestionsOpen(false); selectCategory(category.slug) }}>
+                    <span className="pc-search-dd-figure" aria-hidden="true">▣</span>
+                    <span className="pc-search-dd-info">
+                      <strong>{info.name}</strong>
+                      {info.path && <small>{info.path}</small>}
+                    </span>
+                    <i className="pc-search-dd-arrow" aria-hidden="true">→</i>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {liveProducts.list.length > 0 && (
+            <div className="pc-search-dd-group">
+              <span className="pc-search-dd-label">Productos</span>
+              {liveProducts.list.map((product) => (
+                <Link key={product.id} className="pc-search-dd-item" to={productPath(product)} onClick={() => setSuggestionsOpen(false)}>
+                  <img src={product.image || 'images/placeholder.svg'} alt="" />
+                  <span className="pc-search-dd-info">
+                    <strong>{product.name}</strong>
+                    {product.ref && <small>{product.ref}</small>}
+                  </span>
+                  <i className="pc-search-dd-arrow" aria-hidden="true">→</i>
+                </Link>
+              ))}
+            </div>
+          )}
+          {liveCategories.length === 0 && liveProducts.total === 0 && (
+            <div className="pc-search-dd-empty">
+              Sin coincidencias para «<strong>{input}</strong>». <Link to="/productos" onClick={() => setSuggestionsOpen(false)}>Ver todo el catálogo →</Link>
+            </div>
+          )}
+          {liveProducts.total > 0 && (
+            <button type="button" className="pc-search-dd-more" onClick={() => { scrollPendingRef.current = true; setParams({ q: input.trim() }) }}>
+              Ver todos los resultados ({liveProducts.total}) <i>→</i>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+    )
+  }
+
   if (isCanonicalCategoryRoute && categoriesHydrated && !routeCategory) {
     return <Navigate to="/productos" replace />
   }
@@ -635,14 +697,30 @@ export default function Productos({ analytics }) {
       {/* ============ HERO ============ */}
       <section className="pc-hero">
         <div className="container">
+          {family && (
+            <nav className="pc-drill-crumb" aria-label="Ruta de navegación">
+              <Link to="/">Inicio</Link><span>/</span>
+              <Link to="/productos">Productos</Link>
+              {crumbItems.map((item, index) => (
+                <Fragment key={item.slug}>
+                  <span>/</span>
+                  {index === crumbItems.length - 1 ? (
+                    <span className="is-current">{displayName(item)}</span>
+                  ) : (
+                    <Link to={`/categoria/${encodeURIComponent(item.slug)}/`} onClick={() => { scrollPendingRef.current = true }}>{displayName(item)}</Link>
+                  )}
+                </Fragment>
+              ))}
+            </nav>
+          )}
           <div className="pc-hero-grid">
             <div className="pc-hero-copy">
               <p className="home-eyebrow">Productos</p>
-              <h1>Soluciones de iluminación<br /><em>para cada proyecto</em></h1>
+              <h1>{active ? displayName(active) : 'Productos'}</h1>
               <p className="pc-hero-sub">
                 Explora nuestras familias de producto y encuentra la solución adecuada por aplicación, formato o tecnología.
               </p>
-              <div className="pc-search" ref={searchWrapRef}>
+              {!family && <div className="pc-search" ref={searchWrapRef}>
                 <form className="pc-search-bar" onSubmit={commitSearch} role="search" aria-label="Buscar en el catálogo">
                   <input
                     ref={inputRef}
@@ -705,7 +783,7 @@ export default function Productos({ analytics }) {
                     )}
                   </div>
                 )}
-              </div>
+              </div>}
             </div>
           </div>
         </div>
