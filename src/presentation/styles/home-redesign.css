@@ -2204,3 +2204,311 @@
 .public-site .home-frame .footer .footer-bottom {
   border-top: 0;
 }
+
+/* Correcciones responsive finales. Este archivo se carga junto con Home, por
+   lo que estas reglas deben quedar después de las composiciones de escritorio. */
+@media (max-width: 760px) {
+  .public-site .site-main.home-main .home-hero {
+    height: auto;
+    min-height: max(540px, calc(100svh - 60px));
+    padding-block: 0;
+  }
+  .public-site .site-main.home-main .home-hero-copy {
+    right: clamp(16px, 5vw, 24px);
+    bottom: clamp(36px, 8vh, 68px);
+    left: clamp(16px, 5vw, 24px);
+    max-width: 620px;
+  }
+  .public-site .site-main.home-main .home-hero-copy h1 {
+    max-width: 11ch;
+    margin-bottom: 18px;
+    font-size: clamp(40px, 10.5vw, 68px);
+    line-height: .98;
+    overflow-wrap: normal;
+  }
+  .public-site .site-main.home-main .home-hero-copy .home-hero-sub {
+    max-width: 40ch;
+    margin-bottom: 18px;
+  }
+  .public-site .site-main.home-main .home-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .public-site .site-main.home-main .home-hero-actions .home-btn {
+    min-height: 48px;
+    max-width: 100%;
+  }
+
+  .public-site .site-main.home-main .home-section--products > .container,
+  .public-site .site-main.home-main .home-section--tridonic > .container,
+  .public-site .site-main.home-main .home-section--services > .container,
+  .public-site .site-main.home-main .home-section--resources > .container,
+  .public-site .home-frame .footer > .container {
+    padding-inline: clamp(16px, 5vw, 24px);
+  }
+  .public-site .site-main.home-main .home-section--products .home-products-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .public-site .site-main.home-main .home-section--products .home-products-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .public-site .site-main.home-main .home-section--products .home-products-intro h2 {
+    max-width: 14ch;
+    font-size: clamp(34px, 9vw, 48px);
+    line-height: 1;
+  }
+  .public-site .site-main.home-main .home-family-card {
+    flex-basis: clamp(230px, 76vw, 320px);
+  }
+
+  .public-site .site-main.home-main .home-tridonic-editorial {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .public-site .site-main.home-main .home-tridonic-photo {
+    grid-column: 1;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+  .public-site .site-main.home-main .home-tridonic-photo img {
+    height: 100%;
+    min-height: 0;
+  }
+  .public-site .site-main.home-main .home-tridonic-statement {
+    min-height: 150px;
+    height: auto;
+    padding: 24px;
+    font-size: clamp(28px, 8vw, 42px);
+  }
+  .public-site .site-main.home-main .home-tridonic-brand {
+    height: auto;
+    min-height: 0;
+    padding: 20px 4px;
+  }
+
+  .public-site .site-main.home-main .home-section--projects {
+    min-height: 0;
+    padding: 30px clamp(16px, 5vw, 24px) 76px;
+  }
+  .public-site .site-main.home-main .home-section--projects .projects-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .public-site .site-main.home-main .home-section--projects .projects-text,
+  .public-site .site-main.home-main .home-section--projects .home-projects--carousel {
+    grid-column: 1;
+    grid-row: auto;
+    min-width: 0;
+  }
+  .public-site .site-main.home-main .home-section--projects .projects-text h2 {
+    max-width: 12ch;
+    font-size: clamp(38px, 10vw, 56px);
+  }
+  .public-site .site-main.home-main .home-section--projects .home-project-photo {
+    aspect-ratio: 4 / 3;
+  }
+
+  .public-site .site-main.home-main .home-services-column {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 22px;
+  }
+  .public-site .site-main.home-main .home-services-heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .public-site .site-main.home-main .home-services-heading > p {
+    grid-column: 1;
+    grid-row: auto;
+    font-size: clamp(17px, 5vw, 22px);
+  }
+  .public-site .site-main.home-main .home-service-accordion-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .public-site .site-main.home-main .home-service-accordion-content > img {
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+  .public-site .site-main.home-main .home-service-accordion-heading button {
+    min-height: 56px;
+    gap: 12px;
+    font-size: clamp(17px, 4.8vw, 20px);
+    text-align: left;
+  }
+
+  .public-site .site-main.home-main .home-halopack-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .public-site .site-main.home-main .home-halopack-card > .home-halopack-photo,
+  .public-site .site-main.home-main .home-halopack-editorial-copy {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .public-site .site-main.home-main .home-halopack-card > .home-halopack-photo {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+
+  .public-site .site-main.home-main .home-resources {
+    padding-block: 24px;
+  }
+  .public-site .site-main.home-main .home-resources-content {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .public-site .site-main.home-main .home-resources-link {
+    width: auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .public-site .site-main.home-main .home-cta {
+    padding: 36px clamp(16px, 5vw, 24px);
+  }
+  .public-site .site-main.home-main .home-cta-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .public-site .site-main.home-main .home-cta-copy h2 {
+    font-size: clamp(36px, 9vw, 58px);
+    line-height: .98;
+  }
+  .public-site .site-main.home-main .home-cta-actions .home-btn {
+    min-height: 48px;
+  }
+  .public-site .home-frame .footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .public-site .home-frame .footer-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 420px) {
+  .public-site .site-main.home-main .home-hero {
+    min-height: max(520px, calc(100svh - 56px));
+  }
+  .public-site .site-main.home-main .home-hero-copy h1 {
+    font-size: clamp(38px, 11vw, 48px);
+  }
+  .public-site .site-main.home-main .home-hero-actions .home-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .public-site .home-frame .footer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Hero móvil: altura derivada del contenido, sin recortes ni hueco bajo la
+   portada. El vídeo sigue cubriendo el hero y conserva la fuente original. */
+@media (max-width: 600px) {
+  .public-site .site-main.home-main .home-hero {
+    display: flex;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    align-items: flex-end;
+    overflow: hidden;
+    padding: clamp(190px, 48svh, 310px) 22px 34px;
+  }
+  .public-site .site-main.home-main .home-hero-media {
+    inset: 0;
+    height: 100%;
+  }
+  .public-site .site-main.home-main .home-hero-media video,
+  .public-site .site-main.home-main .home-hero-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 62% center;
+  }
+  .public-site .site-main.home-main .home-hero-copy {
+    position: relative;
+    inset: auto;
+    z-index: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 620px;
+    margin: 0;
+    padding: 0;
+  }
+  .public-site .site-main.home-main .home-hero-copy > .home-reveal,
+  .public-site .site-main.home-main .home-hero-buttons-reveal {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .public-site .site-main.home-main .home-hero-copy h1 {
+    display: grid;
+    width: 100%;
+    max-width: none;
+    margin: 0 0 16px;
+    font-size: clamp(34px, 8.5vw, 48px);
+    letter-spacing: -.045em;
+    line-height: .98;
+    overflow-wrap: normal;
+  }
+  .public-site .site-main.home-main .home-hero-copy h1 > span,
+  .public-site .site-main.home-main .home-hero-copy h1 > em {
+    max-width: 100%;
+    overflow-wrap: normal;
+  }
+  .public-site .site-main.home-main .home-hero-copy .home-hero-sub {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 18px;
+    font-size: clamp(15px, 3.8vw, 17px);
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .public-site .site-main.home-main .home-hero-actions,
+  .public-site .site-main.home-main .home-hero-buttons-reveal {
+    width: 100%;
+    max-width: 100%;
+  }
+  .public-site .site-main.home-main .home-hero-actions .home-btn {
+    display: inline-flex;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .public-site .site-main.home-main .home-section--products {
+    margin-top: 0;
+    padding-top: 28px;
+  }
+  .public-site .site-main.home-main .home-section--products .home-products-intro h2 {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .public-site .site-main.home-main .home-hero {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+  .public-site .site-main.home-main .home-hero-copy h1 {
+    font-size: clamp(34px, 9.5vw, 40px);
+  }
+}
