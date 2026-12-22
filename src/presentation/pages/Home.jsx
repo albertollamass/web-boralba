@@ -1,8 +1,9 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import FamilyCarousel from '../components/FamilyCarousel'
 import Reveal from '../components/Reveal'
 import Seo from '../components/Seo'
+import '../styles/home-redesign.css'
 import { useCategories } from '../../application/catalog/CategoriesContext'
 import { ROOT } from '../../domain/catalog/categoryTree'
 import { PROJECTS } from '../../domain/showcase/proyectos'
@@ -14,17 +15,49 @@ const heroFeatures = [
   'Soporte técnico',
 ]
 
-const services = [
-  { num: '01', title: 'Asesoramiento técnico', desc: 'Analizamos las necesidades del proyecto y proponemos la solución de iluminación más adecuada.' },
-  { num: '02', title: 'Diseño de iluminación', desc: 'Definimos la distribución, niveles de luz y solución técnica para cada espacio.' },
-  { num: '03', title: 'Suministro profesional', desc: 'Seleccionamos y suministramos luminarias, componentes y sistemas adaptados a cada proyecto.' },
-  { num: '04', title: 'Puesta en marcha', desc: 'Configuramos, programamos y comprobamos el funcionamiento de los sistemas de iluminación.' },
+const homeServices = [
+  {
+    id: 'asesoramiento',
+    tab: 'Asesoramiento técnico',
+    title: 'Asesoramiento técnico',
+    intro: 'Analizamos las necesidades del espacio y del proyecto para definir la solución de iluminación más adecuada.',
+    details: ['Análisis de necesidades y planos', 'Revisión de normativa y eficiencia', 'Definición de soluciones y presupuesto'],
+    image: 'images/asesoramiento.png',
+    imageAlt: 'Asesoramiento técnico para un proyecto de iluminación',
+  },
+  {
+    id: 'estudios-luminicos',
+    tab: 'Estudios lumínicos',
+    title: 'Diseño de iluminación',
+    intro: 'Estudiamos la distribución, los niveles de luz y la integración de las soluciones en cada espacio.',
+    details: ['Distribución de luminarias', 'Cálculos y niveles de iluminación', 'Integración con arquitectura e interiorismo'],
+    image: 'images/imagen-3d.png',
+    imageAlt: 'Estudio y diseño de iluminación',
+  },
+  {
+    id: 'suministro',
+    tab: 'Suministro y preparación a medida',
+    title: 'Suministro profesional',
+    intro: 'Seleccionamos y suministramos luminarias, componentes y sistemas adaptados a las necesidades del proyecto.',
+    details: ['Selección de luminarias y componentes', 'Preparación de pedidos profesionales', 'Coordinación de suministro y plazos'],
+    image: 'images/foto-halopack.png',
+    imageAlt: 'Componentes y soluciones LED profesionales',
+  },
+  {
+    id: 'control',
+    tab: 'Control, regulación y puesta en marcha',
+    title: 'Sistemas inteligentes',
+    intro: 'Configuramos, programamos y comprobamos sistemas de control y regulación para que la instalación quede lista para su uso.',
+    details: ['Definición de sistemas de control', 'Programación de escenas y regulación', 'Pruebas de funcionamiento y ajuste final'],
+    image: 'images/puesta_en_marcha.png',
+    imageAlt: 'Puesta en marcha de una instalación de iluminación',
+  },
 ]
 
 const HOME_PROJECT_SLUGS = [
-  'obra-panel-led-flexible',
+  'centro-cultural-antonio-lopez',
   'chalet-en-pozuelo-de-alarcon',
-  'torreon-consuegra-fachadas',
+  'centro-comercial-madrid-sur',
 ]
 
 export default function Home({ analytics }) {
@@ -35,75 +68,47 @@ export default function Home({ analytics }) {
   const getCatImage = (slug) => getCategory(slug)?.image || 'images/placeholder.svg'
   const projects = HOME_PROJECT_SLUGS.map((slug) => PROJECTS.find((p) => p.slug === slug)).filter(Boolean)
   const videoRef = useRef(null)
-  const ctaRef = useRef(null)
-  const projectsImageRef = useRef(null)
+  const [openHomeService, setOpenHomeService] = useState(0)
+  const [projectIndex, setProjectIndex] = useState(0)
+  const [projectFading, setProjectFading] = useState(false)
+  const [projectsHovered, setProjectsHovered] = useState(false)
+  const projectFadeTimerRef = useRef(null)
+
+  const changeProject = useCallback((direction) => {
+    if (projects.length < 2) return
+    if (projectFadeTimerRef.current) window.clearTimeout(projectFadeTimerRef.current)
+    setProjectFading(true)
+    projectFadeTimerRef.current = window.setTimeout(() => {
+      setProjectIndex((current) => (current + direction + projects.length) % projects.length)
+      setProjectFading(false)
+      projectFadeTimerRef.current = null
+    }, 350)
+  }, [projects.length])
+
+  useEffect(() => {
+    if (projectsHovered || projects.length < 2) return undefined
+    const timer = window.setInterval(() => changeProject(1), 6000)
+    return () => window.clearInterval(timer)
+  }, [changeProject, projects.length, projectsHovered])
+
+  useEffect(() => () => {
+    if (projectFadeTimerRef.current) window.clearTimeout(projectFadeTimerRef.current)
+  }, [])
 
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-    const obs = new IntersectionObserver(
+    const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            video.play()?.catch(() => {})
-          } else {
-            video.pause()
-          }
+          if (entry.isIntersecting) video.play()?.catch(() => {})
+          else video.pause()
         })
       },
       { threshold: 0.2 }
     )
-    obs.observe(video)
-    return () => obs.disconnect()
-  }, [])
-
-  useEffect(() => {
-    const section = ctaRef.current
-    if (!section) return
-    const img = section.querySelector('.home-cta-bg img')
-    if (!img) return
-
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const mobile = window.matchMedia('(max-width: 640px)')
-    let raf = 0
-
-    const update = () => {
-      raf = 0
-      const rect = section.getBoundingClientRect()
-      const vh = window.innerHeight || 1
-      const raw = (vh - rect.top) / (vh + rect.height)
-      const progress = Math.min(1, Math.max(0, raw))
-      const maxShift = mobile.matches ? 9 : 60
-      const shift = (progress - 0.5) * 2 * maxShift
-      img.style.transform = `translateY(${shift.toFixed(2)}px) scale(1.08)`
-    }
-
-    const onScroll = () => {
-      if (!raf) raf = window.requestAnimationFrame(update)
-    }
-
-    const apply = () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      if (reduce.matches) {
-        img.style.transform = ''
-        return
-      }
-      window.addEventListener('scroll', onScroll, { passive: true })
-      window.addEventListener('resize', onScroll)
-      onScroll()
-    }
-
-    apply()
-    reduce.addEventListener?.('change', apply)
-    mobile.addEventListener?.('change', onScroll)
-    return () => {
-      if (raf) window.cancelAnimationFrame(raf)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      reduce.removeEventListener?.('change', apply)
-      mobile.removeEventListener?.('change', onScroll)
-    }
+    observer.observe(video)
+    return () => observer.disconnect()
   }, [])
 
   return (
@@ -129,25 +134,20 @@ export default function Home({ analytics }) {
             playsInline
             preload="metadata"
           />
-          <div className="home-hero-side-note">
-            <span>PEQUEÑOS DETALLES.</span>
-            <strong>GRANDES PROYECTOS</strong>
-          </div>
         </div>
         <div className="home-hero-copy">
           <Reveal>
-            <p className="home-eyebrow">Iluminación profesional</p>
             <h1>
-              La luz que da forma a tus proyectos.
+              <span>La luz da forma</span>
+              <em>a tus proyectos.</em>
             </h1>
             <p className="home-hero-sub">
-              Soluciones de iluminación LED profesional que combinan calidad, precisión y fiabilidad para cada espacio.
+              Iluminación LED técnica y arquitectónica con componentes, sistemas y soluciones para proyectos profesionales.
             </p>
           </Reveal>
           <Reveal delay={120} className="home-hero-buttons-reveal">
             <div className="home-hero-actions">
-              <Link to="/productos" className="home-btn home-btn--red">Ver productos <span>→</span></Link>
-              <Link to="/contacto" className="home-hero-textlink">Cuéntanos tu proyecto <span>→</span></Link>
+              <Link to="/productos" className="home-btn home-btn--red">Explorar productos <span>↗</span></Link>
             </div>
           </Reveal>
         </div>
@@ -168,9 +168,10 @@ export default function Home({ analytics }) {
             <div className="home-products-intro">
               <Reveal>
                 <h2>Nuestros productos</h2>
+                <p className="home-products-description">Componentes y soluciones LED para profesionales.</p>
               </Reveal>
               <Reveal delay={100}>
-                <Link to="/productos" className="home-sec-link">Ver todos los productos <span>→</span></Link>
+              <Link to="/productos" className="home-sec-link">Ver todos los productos <span>↗</span></Link>
               </Reveal>
             </div>
             <Reveal delay={150}>
@@ -180,170 +181,150 @@ export default function Home({ analytics }) {
         </div>
       </section>
 
-      {/* ============ 5 · PROYECTOS REALES ============ */}
-      <section className="home-section home-section--projects">
+      {/* ============ 3 · PARTNER TRIDONIC ============ */}
+      <section className="home-section home-section--tridonic">
         <div className="container">
-          <div className="projects-content">
-            <div className="home-projects">
-              <Reveal delay={0} className="home-projects-main">
-                <Link to={projects[0] ? `/proyectos/${projects[0].category}/${projects[0].slug}` : '/proyectos'} className="home-project home-project--main">
-                  <div className="home-project-media">
-                    <img ref={projectsImageRef} src={projects[0]?.images?.[0]} alt={projects[0]?.name || 'Proyecto de iluminación Boralba'} loading="lazy" width="1200" height="800" />
-                    <div className="home-project-foot">
-                      <span className="home-project-name">{projects[0]?.name}</span>
-                      {projects[0]?.type && <span className="home-project-type">{projects[0].type}</span>}
-                      <span className="home-project-link">Ver proyecto <span>→</span></span>
-                    </div>
-                  </div>
-                </Link>
-              </Reveal>
-              <div className="home-projects-side">
-                <Reveal delay={80}>
-                  <Link to={projects[1] ? `/proyectos/${projects[1].category}/${projects[1].slug}` : '/proyectos'} className="home-project">
-                    <div className="home-project-media">
-                      <img src={projects[1]?.images?.[0]} alt={projects[1]?.name || 'Proyecto de iluminación Boralba'} loading="lazy" width="800" height="600" />
-                      <div className="home-project-foot">
-                        <span className="home-project-name">{projects[1]?.name}</span>
-                        {projects[1]?.type && <span className="home-project-type">{projects[1].type}</span>}
-                        <span className="home-project-link">Ver proyecto <span>→</span></span>
-                      </div>
-                    </div>
-                  </Link>
-                </Reveal>
-                <Reveal delay={160}>
-                  <Link to={projects[2] ? `/proyectos/${projects[2].category}/${projects[2].slug}` : '/proyectos'} className="home-project">
-                    <div className="home-project-media">
-                      <img src={projects[2]?.images?.[0]} alt={projects[2]?.name || 'Proyecto de iluminación Boralba'} loading="lazy" width="800" height="600" />
-                      <div className="home-project-foot">
-                        <span className="home-project-name">{projects[2]?.name}</span>
-                        <span className="home-project-type">{projects[2]?.type}</span>
-                        <span className="home-project-link">Ver proyecto <span>→</span></span>
-                      </div>
-                    </div>
-                  </Link>
-                </Reveal>
-              </div>
+          <div className="home-tridonic-editorial">
+            <div className="home-tridonic-photo">
+              <img src="images/tridonic.png" alt="Instalación de iluminación y sistemas de control Tridonic" loading="lazy" width="1000" height="700" />
+              <span>Control y regulación</span>
             </div>
-            <div className="projects-text">
-              <Reveal delay={0}>
-                <p className="home-eyebrow">PROYECTOS</p>
-                <h2>Proyectos e inspiración</h2>
-                <p className="home-sec-sub">Aplicaciones reales de nuestras soluciones de iluminación en arquitectura, interiorismo y espacios públicos.</p>
-                <Link to="/proyectos" className="home-projects-more-link">Ver todos los proyectos <span>→</span></Link>
-              </Reveal>
+            <Link to="/servicios" className="home-tridonic-statement">
+              <span>Precisamente,</span>
+              <em>luz.</em>
+              <span className="home-tridonic-arrow" aria-hidden="true">↗</span>
+            </Link>
+            <div className="home-tridonic-brand">
+              <img src="images/logo-tridonic.png" alt="TRIDONIC" loading="lazy" width="430" height="144" />
+              <h2>Somos partner tecnológico de Tridonic</h2>
+              <p>Alimentación, regulación y control.</p>
+              <Link to="/servicios">Conocer la colaboración <span aria-hidden="true">↗</span></Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ============ 4 · SERVICIOS ============ */}
+      {/* ============ 4 · PROYECTOS E INSPIRACIÓN ============ */}
+      <section className="home-section home-section--projects">
+        <div className="projects-content">
+          <div className="projects-text">
+            <Reveal delay={0}>
+              <h2>Proyectos e inspiración</h2>
+              <p className="home-sec-sub">Aplicaciones reales de nuestras soluciones de iluminación en arquitectura, interiorismo y espacios públicos.</p>
+              <Link to="/proyectos" className="home-projects-more-link">Ver todos los proyectos <span>→</span></Link>
+            </Reveal>
+          </div>
+          <Reveal delay={80} className="home-projects home-projects--carousel">
+            {projects.length > 0 && (() => {
+              const project = projects[projectIndex]
+              const projectPath = `/proyectos/${project.category}/${project.slug}`
+              return (
+                <div
+                  className="home-project-carousel"
+                  onMouseEnter={() => setProjectsHovered(true)}
+                  onMouseLeave={() => setProjectsHovered(false)}
+                >
+                  <div className="home-project-photo">
+                    <Link
+                      className={`home-project-slide${projectFading ? ' is-fading' : ''}`}
+                      to={projectPath}
+                      aria-label={`Ver proyecto: ${project.name}`}
+                    >
+                      <img
+                        src={project.images?.[0]}
+                        alt={project.name}
+                        loading="eager"
+                        width="1200"
+                        height="800"
+                      />
+                    </Link>
+                    <Link className="home-project-caption" to={projectPath}>
+                      {project.name} <span aria-hidden="true">→</span>
+                    </Link>
+                    <div className="home-project-carousel-controls" aria-label="Navegación de proyectos">
+                      <span className="home-project-count" aria-live="off">
+                        {String(projectIndex + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}
+                      </span>
+                      <button type="button" aria-label="Proyecto anterior" onClick={() => changeProject(-1)}>←</button>
+                      <button type="button" aria-label="Proyecto siguiente" onClick={() => changeProject(1)}>→</button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })()}
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ============ 5 · SERVICIOS + HALOPACK ============ */}
       <section className="home-section home-section--services">
         <div className="container">
-          <div className="home-services">
-            <div className="home-services-content">
-              <Reveal>
-                <p className="home-eyebrow">Servicios</p>
-                <h2 className="home-services-title">Todo lo que necesita tu proyecto de iluminación</h2>
-                <p className="home-services-sub">Le acompañamos desde el asesoramiento y el diseño hasta el suministro y la puesta en marcha de la instalación.</p>
-              </Reveal>
-              <Reveal delay={80} className="home-services-steps-wrap">
-                <div className="home-services-steps">
-                  {services.map((service) => (
-                    <Link key={service.num} to="/servicios" className="home-service-step">
-                      <span className="home-service-num">{service.num}</span>
-                      <span className="home-service-rail" aria-hidden="true">
-                        <span className="home-service-dot" />
-                      </span>
-                      <span className="home-service-body">
-                        <span className="home-service-title">{service.title}</span>
-                        <span className="home-service-desc">{service.desc}</span>
-                      </span>
-                    </Link>
-                  ))}
+          <div className="home-services-editorial">
+            <div className="home-services-halopack">
+              <div className="home-services-column">
+                <header className="home-services-heading">
+                  <p className="home-services-eyebrow">Servicios</p>
+                  <h2>La precisión detrás de la <em>luz.</em></h2>
+                  <p className="home-services-intro">Un equipo técnico que acompaña tu proyecto de principio a fin.</p>
+                </header>
+                <div className="home-services-accordion" aria-label="Servicios profesionales">
+                  {homeServices.map((service, index) => {
+                    const isOpen = openHomeService === index
+                    const triggerId = `home-service-trigger-${service.id}`
+                    const panelId = `home-service-panel-${service.id}`
+                    return (
+                      <article className={`home-service-accordion-item${isOpen ? ' is-open' : ''}`} key={service.id}>
+                        <h3 className="home-service-accordion-heading">
+                          <button
+                            id={triggerId}
+                            type="button"
+                            aria-expanded={isOpen}
+                            aria-controls={panelId}
+                            onClick={() => setOpenHomeService((current) => current === index ? null : index)}
+                          >
+                            <span>{service.tab}</span>
+                            <span className="home-service-accordion-symbol" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+                          </button>
+                        </h3>
+                        <div
+                          className="home-service-accordion-panel"
+                          id={panelId}
+                          role="region"
+                          aria-labelledby={triggerId}
+                          aria-hidden={!isOpen}
+                          inert={!isOpen}
+                        >
+                          <div className="home-service-accordion-inner">
+                            <div className="home-service-accordion-content">
+                              <img src={service.image} alt={service.imageAlt} loading="lazy" width="1000" height="700" />
+                              <div>
+                                <p>{service.intro}</p>
+                                <ul>
+                                  {service.details.map((detail) => <li key={detail}>{detail}</li>)}
+                                </ul>
+                                <Link to="/servicios" className="home-services-panel-link">Ver servicio <span aria-hidden="true">↗</span></Link>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
                 </div>
-              </Reveal>
-              <Reveal delay={120}>
-                <Link to="/servicios" className="home-services-cta">Ver todos los servicios <span>→</span></Link>
-              </Reveal>
-            </div>
-            <Reveal delay={120} className="home-services-media">
-              <img src="images/puesta_en_marcha.png" alt="Puesta en marcha y control de iluminación Boralba" loading="lazy" width="1200" height="800" />
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* ============ 4b · CONFIANZA Y MARCA ============ */}
-      <section className="home-section home-section--trust">
-        <div className="container">
-          <div className="home-trust">
-            <div className="home-trust-col">
-              <Reveal>
-                <p className="home-trust-label">Partner tecnológico</p>
-                <img className="home-trust-logo" src="images/logo-tridonic.png" alt="Tridonic — partner tecnológico" loading="lazy" width="300" height="100" />
-                <div className="home-trust-media">
-                  <img src="images/tridonic.png" alt="Control e iluminación profesional Tridonic" loading="lazy" width="800" height="500" />
-                </div>
-                <p className="home-trust-text">Integramos soluciones Tridonic de control e iluminación profesional en nuestros proyectos.</p>
-                <Link to="/servicios" className="home-trust-link">Conocer colaboración <span>→</span></Link>
-              </Reveal>
-            </div>
-            <div className="home-trust-col">
-              <Reveal delay={100}>
-                <p className="home-trust-label">Marca propia</p>
-                <img className="home-trust-logo" src="images/logo-halopack.png" alt="HALOPACK — marca propia Boralba" loading="lazy" width="300" height="100" />
-                <div className="home-trust-media">
-                  <img src="images/foto-halopack.png" alt="Soluciones LED HALOPACK" loading="lazy" width="800" height="500" />
-                </div>
-                <p className="home-trust-text">Nuestra marca propia de soluciones LED para proyectos profesionales.</p>
-                <Link to="/productos" className="home-trust-link">Descubrir Halopack <span>→</span></Link>
-                <div className="home-trust-callout">
-                  <p className="home-trust-callout-title">Diseña tu propia luminaria</p>
-                  <p className="home-trust-callout-text">Creamos soluciones de iluminación a medida para las necesidades específicas de cada proyecto.</p>
-                  <Link to="/disena-tu-luminaria" className="home-trust-callout-link">Diseñar mi luminaria <span>→</span></Link>
-                </div>
-              </Reveal>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ============ 6 · SOBRE BORALBA ============ */}
-      <section className="home-section home-section--company">
-        <div className="container">
-          <div className="home-company">
-            <div className="home-company-content">
-              <Reveal>
-                <p className="home-eyebrow">Sobre Boralba</p>
-                <h2 className="home-company-title">Más de 30 años evolucionando con la iluminación.</h2>
-              </Reveal>
-              <Reveal delay={80}>
-<p className="home-company-text">Contamos con más de 30 años de experiencia en el sector. Desde 2006, Boralba Lighting ha evolucionado desde la distribución y comercialización hacia soluciones más completas para proyectos profesionales.</p>
-              <p className="home-company-text">Hoy combinamos iluminación, asesoramiento, diseño, control, puesta en marcha y soluciones propias bajo HALOPACK.</p>
-              </Reveal>
-              <Reveal delay={140}>
-                <div className="home-company-hits">
-                  <div className="home-company-hit">
-                    <strong>+30 AÑOS</strong>
-                    <span>Experiencia en iluminación</span>
+              </div>
+              <div className="home-halopack-card">
+                <img className="home-halopack-photo" src="images/foto-halopack.png" alt="Solución arquitectónica de iluminación HALOPACK" loading="lazy" width="1000" height="700" />
+                <div className="home-halopack-editorial-copy">
+                  <div className="home-halopack-card-brand">
+                    <img src="images/logo-halopack.png" alt="HALOPACK" loading="lazy" width="300" height="100" />
                   </div>
-                  <div className="home-company-hit">
-                    <strong>2006</strong>
-                    <span>Boralba Lighting S.L.</span>
-                  </div>
-                  <div className="home-company-hit">
-                    <strong>HOY</strong>
-                    <span>Proyectos · Tecnología · HALOPACK</span>
+                  <h3 className="home-halopack-heading">Diseña tu propia luminaria.</h3>
+                  <div className="home-halopack-card-copy">
+                    <Link to="/disena-tu-luminaria">Configurar HALOPACK <span aria-hidden="true">↗</span></Link>
                   </div>
                 </div>
-              </Reveal>
-              <Reveal delay={180}>
-                <Link to="/empresa" className="home-company-link">Conocer Boralba <span>→</span></Link>
-              </Reveal>
+              </div>
             </div>
-            <Reveal delay={120} className="home-company-media">
-              <img src="images/almacen.png" alt="Instalaciones de Boralba Lighting en Getafe" loading="lazy" width="1200" height="800" />
-            </Reveal>
           </div>
         </div>
       </section>
@@ -353,14 +334,11 @@ export default function Home({ analytics }) {
         <div className="container">
           <div className="home-resources">
             <Reveal className="home-resources-content">
-              <p className="home-eyebrow">Recursos</p>
-              <h2 className="home-resources-title">Catálogo de productos</h2>
-              <p className="home-resources-sub">Consulta nuestras gamas de iluminación, soluciones LED y especificaciones de producto.</p>
-              <p className="home-resources-meta">Productos · Soluciones LED · Especificaciones</p>
-              <Link to="/productos" className="home-resources-link">Ver catálogo <span>→</span></Link>
-            </Reveal>
-            <Reveal delay={120} className="home-resources-media">
-              <img src="images/portada-catalogo.png" alt="Catálogo de productos LED de Boralba Lighting" loading="lazy" width="800" height="1000" />
+              <div className="home-resources-copy">
+                <h2 className="home-resources-title">Catálogo general</h2>
+                <p className="home-resources-sub">Consulta nuestras gamas y especificaciones técnicas.</p>
+              </div>
+              <Link to="/productos" className="home-resources-link">Consultar catálogo <span aria-hidden="true">↗</span></Link>
             </Reveal>
           </div>
         </div>
@@ -369,17 +347,17 @@ export default function Home({ analytics }) {
       </div>
 
       {/* ============ 8 · CTA FINAL ============ */}
-      <section className="home-cta" ref={ctaRef}>
-        <div className="home-cta-bg">
-          <img src="images/iluminacion-azul.png" alt="" aria-hidden="true" loading="lazy" width="1600" height="900" />
-        </div>
+      <section className="home-cta">
         <Reveal>
-          <div className="home-cta-copy">
-            <h2>¿Tienes un proyecto de iluminación?</h2>
-            <p>Hablemos. Respuesta en menos de 24h, sin compromiso. <a href="tel:+34918707113" onClick={() => analytics?.track('click_phone', { location: 'home' })} style={{ color: 'inherit', fontWeight: 700 }}>(34) 91 870 71 13</a></p>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link to="/contacto" className="home-btn home-btn--red home-btn--light">Hablar con nosotros <span>→</span></Link>
-              <Link to="/proyectos" className="home-btn home-btn--light">Ver proyectos <span>→</span></Link>
+          <div className="home-cta-layout">
+            <div className="home-cta-copy">
+              <h2>La experiencia<br />ilumina el <em>camino.</em></h2>
+              <p>Más de 30 años en iluminación profesional.</p>
+            </div>
+            <div className="home-cta-contact">
+              <h3>Hablemos de tu próximo proyecto <span aria-hidden="true">↗</span></h3>
+              <Link to="/contacto">Cuéntanos tu proyecto <span aria-hidden="true">↗</span></Link>
+              <a href="tel:+34918707113" onClick={() => analytics?.track('click_phone', { location: 'home' })}>(34) 91 870 71 13</a>
             </div>
           </div>
         </Reveal>

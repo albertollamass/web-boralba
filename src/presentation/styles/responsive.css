@@ -1,0 +1,73 @@
+/* Sistema común de respuesta para las páginas públicas internas.
+   Las páginas de inicio y administración conservan sus composiciones propias. */
+:root {
+  --public-gutter: clamp(16px, 2.2vw, 32px);
+  --public-grid-gap: clamp(12px, 1.4vw, 20px);
+  --public-section-space: clamp(40px, 6vw, 88px);
+  --public-title-size: clamp(2rem, 5vw, 4.5rem);
+  --public-body-size: clamp(.94rem, .35vw + .86rem, 1.05rem);
+}
+
+.internal-page-container.site-main {
+  --page-gutter: var(--public-gutter);
+  font-size: var(--public-body-size);
+}
+
+.internal-page-container.site-main .container:not(.disena-shell) {
+  width: 100%;
+  max-width: 1440px;
+  padding-inline: var(--page-gutter);
+}
+
+.internal-page-container.site-main .page-header h1 {
+  font-size: var(--public-title-size);
+  overflow-wrap: anywhere;
+}
+
+.internal-page-container.site-main .section {
+  padding-block: var(--public-section-space);
+}
+
+.internal-page-container.site-main .grid {
+  min-width: 0;
+  column-gap: var(--public-grid-gap);
+  row-gap: clamp(20px, 2.5vw, 36px);
+}
+
+.internal-page-container.site-main .grid > *,
+.internal-page-container.site-main [class*="-grid"] > * {
+  min-width: 0;
+}
+
+@media (min-width: 1440px) {
+  .internal-page-container.site-main .grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1439px) {
+  .internal-page-container.site-main .grid-4,
+  .internal-page-container.site-main .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .internal-page-container.site-main {
+    --page-gutter: clamp(16px, 4vw, 24px);
+  }
+
+  .internal-page-container.site-main .grid-4,
+  .internal-page-container.site-main .grid-3,
+  .internal-page-container.site-main .grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .internal-page-container.site-main .grid-4,
+  .internal-page-container.site-main .grid-3,
+  .internal-page-container.site-main .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

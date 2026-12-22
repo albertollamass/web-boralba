@@ -95,6 +95,12 @@ export default function FamilyCarousel({ families, getCatImage }) {
     startOffset.current = offset.current
     viewportRef.current.classList.add('is-dragging')
   }
+  const moveByCard = (direction) => {
+    const first = trackRef.current?.firstElementChild
+    if (!first) return
+    const step = first.getBoundingClientRect().width + parseFloat(getComputedStyle(trackRef.current).columnGap || '0')
+    moveTrack(offset.current + direction * step)
+  }
 
   return (
     <div ref={viewportRef} className="home-products-carousel" aria-label="Familias de productos" tabIndex={0}
@@ -107,6 +113,7 @@ export default function FamilyCarousel({ families, getCatImage }) {
           moveTrack(offset.current + (event.key === 'ArrowRight' ? step : -step))
         }
       }}>
+      <button className="home-carousel-control home-carousel-control--prev" type="button" aria-label="Categoría anterior" onClick={() => moveByCard(-1)}>←</button>
       <div ref={trackRef} className="home-products-grid">
         {[...families, ...families, ...families].map((family, index) => (
           <article className="home-family-card" key={`${family.slug}-${index}`}>
@@ -125,6 +132,7 @@ export default function FamilyCarousel({ families, getCatImage }) {
           </article>
         ))}
       </div>
+      <button className="home-carousel-control home-carousel-control--next" type="button" aria-label="Categoría siguiente" onClick={() => moveByCard(1)}>→</button>
     </div>
   )
 }

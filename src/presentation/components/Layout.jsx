@@ -27,7 +27,7 @@ export default function Layout({ analytics }) {
   )
 
   return (
-    <>
+    <div className="public-site">
       {header}
       <div className={`site-frame${isHome ? ' home-frame' : ''}`}>
         <main className={`site-main${isHome ? ' home-main' : ' internal-page-container'}`}>
@@ -36,6 +36,6 @@ export default function Layout({ analytics }) {
         <Footer analytics={analytics} />
       </div>
       <CookieBanner />
-    </>
+    </div>
   )
 }
