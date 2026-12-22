@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import Reveal from '../components/Reveal'
 import Seo from '../components/Seo'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import ArrowIcon from '../components/ArrowIcon'
 
 const areas = [
   {
@@ -310,7 +311,7 @@ export default function Empresa() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Visitar TRIDONIC <span aria-hidden="true">↗</span>
+                  Visitar TRIDONIC <ArrowIcon direction="up-right" />
                 </a>
               </div>
             </article>
@@ -344,7 +345,7 @@ export default function Empresa() {
                   tenga la luminaria que de verdad necesita.
                 </p>
                 <Link to="/disena-tu-luminaria" className="emp-arrowlink">
-                  Diseña tu luminaria <span aria-hidden="true">→</span>
+                  Diseña tu luminaria <span aria-hidden="true"><ArrowIcon /></span>
                 </Link>
               </div>
             </article>

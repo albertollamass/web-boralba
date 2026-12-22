@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ArrowIcon from './ArrowIcon'
 
 export default function Carousel({ images, alt, onImageClick }) {
   const [index, setIndex] = useState(0)
@@ -41,7 +42,7 @@ export default function Carousel({ images, alt, onImageClick }) {
           onClick={prev}
           aria-label="Imagen anterior"
         >
-          ‹
+          <ArrowIcon direction="left" />
         </button>
         <button
           type="button"
@@ -49,7 +50,7 @@ export default function Carousel({ images, alt, onImageClick }) {
           onClick={next}
           aria-label="Imagen siguiente"
         >
-          ›
+          <ArrowIcon />
         </button>
       </div>
 

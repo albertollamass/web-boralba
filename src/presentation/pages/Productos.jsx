@@ -11,6 +11,7 @@ import { categoryForCatalogFilter, productsForCategory } from '../../domain/cata
 import { seoFields } from '../../domain/site/seo.js'
 import '../styles/catalog.css'
 import { productPath } from '../../domain/catalog/slug'
+import ArrowIcon from '../components/ArrowIcon'
 import {
   availableCatalogFilterValues,
   buildCatalogFilterGroups,
@@ -98,7 +99,7 @@ function ProductTile({ product, label }) {
             ))}
           </dl>
         )}
-        <span className="pc-product-cta">Ver producto <i>→</i></span>
+        <span className="pc-product-cta">Ver producto <i><ArrowIcon /></i></span>
       </span>
     </Link>
   )
@@ -470,7 +471,7 @@ export default function Productos({ analytics }) {
         <div>
           <h2 id="pc-families-title" className="pc-visually-hidden">Familias de productos</h2>
         </div>
-        <Link className="pc-section-link" to="/productos">Ver todo el catálogo <i>→</i></Link>
+        <Link className="pc-section-link" to="/productos">Ver todo el catálogo <i><ArrowIcon /></i></Link>
       </header>
       <div className="pc-family-grid">
         {families.map((category) => (
@@ -482,7 +483,7 @@ export default function Productos({ analytics }) {
             <span className="pc-family-media"><img src={imageForFamily(category)} alt={displayName(category)} loading="lazy" /></span>
             <span className="pc-family-copy">
               <strong>{displayName(category)}</strong>
-              <span className="pc-family-cta">Ver gama <i>→</i></span>
+              <span className="pc-family-cta">Ver gama <i><ArrowIcon /></i></span>
             </span>
           </Link>
         ))}
@@ -588,7 +589,7 @@ export default function Productos({ analytics }) {
           <p className="home-eyebrow">Búsqueda</p>
           <h2 id="pc-search-title">Resultados para «{q}»</h2>
         </div>
-        <Link className="pc-section-link" to="/productos">Explorar familias <i>→</i></Link>
+        <Link className="pc-section-link" to="/productos">Explorar familias <i><ArrowIcon /></i></Link>
       </header>
       {searchResults.length > 0 ? (
         <>
@@ -632,7 +633,7 @@ export default function Productos({ analytics }) {
                       <strong>{info.name}</strong>
                       {info.path && <small>{info.path}</small>}
                     </span>
-                    <i className="pc-search-dd-arrow" aria-hidden="true">→</i>
+                    <i className="pc-search-dd-arrow"><ArrowIcon /></i>
                   </button>
                 )
               })}
@@ -648,19 +649,19 @@ export default function Productos({ analytics }) {
                     <strong>{product.name}</strong>
                     {product.ref && <small>{product.ref}</small>}
                   </span>
-                  <i className="pc-search-dd-arrow" aria-hidden="true">→</i>
+                  <i className="pc-search-dd-arrow"><ArrowIcon /></i>
                 </Link>
               ))}
             </div>
           )}
           {liveCategories.length === 0 && liveProducts.total === 0 && (
             <div className="pc-search-dd-empty">
-              Sin coincidencias para «<strong>{input}</strong>». <Link to="/productos" onClick={() => setSuggestionsOpen(false)}>Ver todo el catálogo →</Link>
+              Sin coincidencias para «<strong>{input}</strong>». <Link to="/productos" onClick={() => setSuggestionsOpen(false)}>Ver todo el catálogo <ArrowIcon /></Link>
             </div>
           )}
           {liveProducts.total > 0 && (
             <button type="button" className="pc-search-dd-more" onClick={() => { scrollPendingRef.current = true; setParams({ q: input.trim() }) }}>
-              Ver todos los resultados ({liveProducts.total}) <i>→</i>
+              Ver todos los resultados ({liveProducts.total}) <i><ArrowIcon /></i>
             </button>
           )}
         </div>
@@ -750,7 +751,7 @@ export default function Productos({ analytics }) {
                                 <strong>{info.name}</strong>
                                 {info.path && <small>{info.path}</small>}
                               </span>
-                              <i className="pc-search-dd-arrow" aria-hidden="true">→</i>
+                              <i className="pc-search-dd-arrow"><ArrowIcon /></i>
                             </button>
                           )
                         })}
@@ -766,19 +767,19 @@ export default function Productos({ analytics }) {
                               <strong>{product.name}</strong>
                               {product.ref && <small>{product.ref}</small>}
                             </span>
-                            <i className="pc-search-dd-arrow" aria-hidden="true">→</i>
+                            <i className="pc-search-dd-arrow"><ArrowIcon /></i>
                           </Link>
                         ))}
                       </div>
                     )}
                     {liveCategories.length === 0 && liveProducts.total === 0 && (
                       <div className="pc-search-dd-empty">
-                        Sin coincidencias para «<strong>{input}</strong>». <Link to="/productos" onClick={() => setSuggestionsOpen(false)}>Ver todo el catálogo →</Link>
+                        Sin coincidencias para «<strong>{input}</strong>». <Link to="/productos" onClick={() => setSuggestionsOpen(false)}>Ver todo el catálogo <ArrowIcon /></Link>
                       </div>
                     )}
                     {liveProducts.total > 0 && (
                       <button type="button" className="pc-search-dd-more" onClick={() => { scrollPendingRef.current = true; setParams({ q: input.trim() }) }}>
-                        Ver todos los resultados ({liveProducts.total}) <i>→</i>
+                        Ver todos los resultados ({liveProducts.total}) <i><ArrowIcon /></i>
                       </button>
                     )}
                   </div>

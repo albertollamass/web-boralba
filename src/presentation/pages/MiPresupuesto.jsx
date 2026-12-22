@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useQuote } from '../../application/quote/QuoteContext'
 import { publicUrl } from '../utils/assets'
+import ArrowIcon from '../components/ArrowIcon'
 
 export default function MiPresupuesto({ analytics }) {
   const { items, updateQuantity, removeItem, clear } = useQuote()
@@ -16,7 +17,7 @@ export default function MiPresupuesto({ analytics }) {
           <label className="quote-quantity">Cantidad<span className="quote-quantity-stepper"><button type="button" aria-label={`Reducir cantidad de ${item.name}`} onClick={() => updateQuantity(item.id, item.quantity - 1)}>-</button><output aria-live="polite">{item.quantity}</output><button type="button" aria-label={`Aumentar cantidad de ${item.name}`} onClick={() => updateQuantity(item.id, item.quantity + 1)}>+</button></span></label>
            <button type="button" className="quote-remove" aria-label={`Eliminar ${item.name}`} onClick={() => { removeItem(item.id); analytics?.track('remove_from_quote', { item_id: item.productId || item.id, quantity: item.quantity }) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5" /></svg></button>
         </article>)}</div>
-        <div className="quote-actions"><Link className="btn btn-outline" to="/productos">Seguir viendo productos</Link><button type="button" className="quote-clear" onClick={clear}>Vaciar selección</button><Link className="btn btn-primary" to="/presupuesto/solicitar">Solicitar presupuesto <span aria-hidden="true">→</span></Link></div>
+        <div className="quote-actions"><Link className="btn btn-outline" to="/productos">Seguir viendo productos</Link><button type="button" className="quote-clear" onClick={clear}>Vaciar selección</button><Link className="btn btn-primary" to="/presupuesto/solicitar">Solicitar presupuesto <ArrowIcon /></Link></div>
       </>}
     </div>
   </div>

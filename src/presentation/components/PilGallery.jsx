@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Reveal from './Reveal'
+import ArrowIcon from './ArrowIcon'
 
 export default function PilGallery({ images }) {
   const [index, setIndex] = useState(0)
@@ -113,10 +114,10 @@ export default function PilGallery({ images }) {
           </div>
           <div className="pil-caro-nav">
             <button type="button" className="pil-caro-btn" onClick={goPrev} aria-label="Imagen anterior">
-              <span aria-hidden="true">‹</span>
+              <span aria-hidden="true"><ArrowIcon direction="left" /></span>
             </button>
             <button type="button" className="pil-caro-btn" onClick={goNext} aria-label="Imagen siguiente">
-              <span aria-hidden="true">›</span>
+              <span aria-hidden="true"><ArrowIcon /></span>
             </button>
           </div>
         </div>
@@ -142,10 +143,10 @@ export default function PilGallery({ images }) {
             {total > 1 && (
               <div className="pil-lightbox-nav">
                 <button type="button" className="pil-caro-btn" onClick={goPrev} aria-label="Imagen anterior">
-                  <span aria-hidden="true">‹</span>
+                  <span aria-hidden="true"><ArrowIcon direction="left" /></span>
                 </button>
                 <button type="button" className="pil-caro-btn" onClick={goNext} aria-label="Imagen siguiente">
-                  <span aria-hidden="true">›</span>
+                  <span aria-hidden="true"><ArrowIcon /></span>
                 </button>
               </div>
             )}

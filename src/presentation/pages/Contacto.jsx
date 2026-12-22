@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useSiteSettings } from '../../application/catalog/SiteSettingsContext'
 import Seo from '../components/Seo'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import ArrowIcon from '../components/ArrowIcon'
 
 const ENDPOINT = 'https://api.web3forms.com/submit'
 const ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || ''
@@ -182,7 +183,7 @@ export default function Contacto({ analytics }) {
             </p>
             <a href="#contacto-form" onClick={scrollToForm} className="btn btn-primary">
               Cuéntanos tu proyecto
-              <span className="btn-arrow" aria-hidden="true">→</span>
+              <span className="btn-arrow"><ArrowIcon /></span>
             </a>
           </div>
         </div>
@@ -317,7 +318,7 @@ export default function Contacto({ analytics }) {
                   {errorMsg && <p className="disena-alert" role="alert">{errorMsg}</p>}
                   <button type="submit" className="btn btn-primary" disabled={sending}>
                     {sending ? 'Enviando…' : 'Enviar consulta'}
-                    <span className="btn-arrow" aria-hidden="true">→</span>
+                    <span className="btn-arrow"><ArrowIcon /></span>
                   </button>
                 </form>
               )}
@@ -341,7 +342,7 @@ export default function Contacto({ analytics }) {
               className="btn btn-primary"
             >
               VER EN GOOGLE MAPS
-              <span className="btn-arrow" aria-hidden="true">→</span>
+              <span className="btn-arrow"><ArrowIcon /></span>
             </a>
           </div>
           <figure className="contacto-ubicacion-media">

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Seo from '../components/Seo'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import ArrowIcon from '../components/ArrowIcon'
 
 const TEMP_OPTS = ['2700K', '3000K', '4000K', '6000K', 'Otra', 'No lo sé']
 const CRI_OPTS = ['CRI 80', 'CRI 90', 'CRI 95', 'No lo sé']
@@ -593,7 +594,7 @@ export default function DisenaTuLuminaria({ quoteSender }) {
                   disabled={status === 'sending'}
                 >
                   {status === 'sending' ? 'Enviando…' : 'Enviar solicitud'}
-                  <span aria-hidden="true">→</span>
+                  <ArrowIcon />
                 </button>
 <p className="disena-note">
                     Revisaremos tu proyecto y nos pondremos en contacto contigo.

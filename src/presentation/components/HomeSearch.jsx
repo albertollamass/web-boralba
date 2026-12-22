@@ -4,6 +4,7 @@ import { useProducts } from '../../application/catalog/ProductsContext'
 import { useSiteSettings } from '../../application/catalog/SiteSettingsContext'
 import { searchProducts } from '../../domain/search/search'
 import { productPath } from '../../domain/catalog/slug'
+import ArrowIcon from './ArrowIcon'
 
 const QUICK_TAGS = ['24V', 'COB', 'CRI90', '4000K', 'Perfiles', 'RGB', 'IP65', 'CCT', 'Neón', 'Casambi']
 
@@ -74,7 +75,7 @@ export default function HomeSearch() {
           {results.length === 0 && (
             <div className="hs-empty">
               <p>No se encontraron productos para "<strong>{query}</strong>"</p>
-              <Link to="/productos" className="hs-view-all" onClick={() => setIsOpen(false)}>Ver todo el catálogo →</Link>
+              <Link to="/productos" className="hs-view-all" onClick={() => setIsOpen(false)}>Ver todo el catálogo <ArrowIcon /></Link>
             </div>
           )}
           {results.length > 0 && (
@@ -92,7 +93,7 @@ export default function HomeSearch() {
                       <span className="hs-result-name">{p.name}</span>
                       {p.ref && <span className="hs-result-ref">{p.ref}</span>}
                     </div>
-                    <span className="hs-result-arrow">→</span>
+                    <span className="hs-result-arrow"><ArrowIcon /></span>
                   </Link>
                 ))}
               </div>
@@ -101,7 +102,7 @@ export default function HomeSearch() {
                 className="hs-view-all"
                 onClick={() => setIsOpen(false)}
               >
-                Ver todos los resultados ({results.length}) →
+                Ver todos los resultados ({results.length}) <ArrowIcon />
               </Link>
             </>
           )}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Seo from '../components/Seo'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import ArrowIcon from '../components/ArrowIcon'
 
 const services = [
   {
@@ -94,18 +95,18 @@ function TechnologyPanel() {
             <img className="servicios-brand-logo" src="images/logo-tridonic.png" alt="TRIDONIC" width="300" height="100" />
             <img className="servicios-brand-image" src="images/tridonic.png" alt="Tecnología de control e iluminación TRIDONIC" loading="lazy" width="800" height="500" />
             <p className="servicios-brand-text">Integramos soluciones TRIDONIC de control y gestión de iluminación para desarrollar instalaciones eficientes, conectadas y adaptadas a cada proyecto.</p>
-            <a className="servicios-brand-cta" href="https://www.tridonic.com/en/int" target="_blank" rel="noreferrer">VISITAR TRIDONIC <span aria-hidden="true">↗</span></a>
+            <a className="servicios-brand-cta" href="https://www.tridonic.com/en/int" target="_blank" rel="noreferrer">VISITAR TRIDONIC <ArrowIcon direction="up-right" /></a>
           </article>
           <article className="technology-card technology-card--halopack">
             <p className="servicios-brand-label">MARCA PROPIA</p>
             <img className="servicios-brand-logo" src="images/logo-halopack.png" alt="HALOPACK" width="300" height="100" />
             <img className="servicios-brand-image" src="images/foto-halopack.png" alt="Soluciones LED HALOPACK" loading="lazy" width="800" height="500" />
             <p className="servicios-brand-text">Nuestra marca propia de soluciones LED para proyectos profesionales.</p>
-            <Link className="servicios-brand-cta" to="/productos">DESCUBRIR HALOPACK <span aria-hidden="true">→</span></Link>
+            <Link className="servicios-brand-cta" to="/productos">DESCUBRIR HALOPACK <ArrowIcon /></Link>
             <div className="servicios-custom">
               <p className="servicios-custom-title">DISEÑA TU PROPIA LUMINARIA</p>
               <p className="servicios-custom-text">Desarrollamos soluciones de iluminación a medida adaptadas a las necesidades específicas de cada proyecto.</p>
-              <Link className="servicios-brand-cta" to="/disena-tu-luminaria">DISEÑAR MI LUMINARIA <span aria-hidden="true">→</span></Link>
+              <Link className="servicios-brand-cta" to="/disena-tu-luminaria">DISEÑAR MI LUMINARIA <ArrowIcon /></Link>
             </div>
           </article>
         </div>
@@ -176,7 +177,7 @@ export default function Servicios() {
               <h2 className="sr-only">{service.name}</h2>
               <p className="servicio-intro">{service.intro}</p>
               <p className="servicio-text">{service.text}</p>
-              <Link to="/contacto" className="servicio-cta">Hablar con nosotros <span aria-hidden="true">→</span></Link>
+              <Link to="/contacto" className="servicio-cta">Hablar con nosotros <ArrowIcon /></Link>
             </div>
             <figure className="servicio-panel-media">
               {service.image ? <img src={service.image} alt={service.imageAlt} width="1200" height="800" /> : <PendingImage label={service.imageLabel} />}
@@ -198,7 +199,7 @@ export default function Servicios() {
           <h2>UN PROCESO CONECTADO</h2>
           <div className="servicios-process-line" aria-label="01 Asesoramos, 02 Diseñamos, 03 Suministramos, 04 Integramos, 05 Ponemos en marcha, 06 Acompañamos">
             {['Asesoramos', 'Diseñamos', 'Suministramos', 'Integramos', 'Ponemos en marcha', 'Acompañamos'].map((step, index) => (
-              <span key={step}><b>0{index + 1}</b> {step}{index < 5 && <i aria-hidden="true">→</i>}</span>
+              <span key={step}><b>0{index + 1}</b> {step}{index < 5 && <i><ArrowIcon /></i>}</span>
             ))}
           </div>
         </div>
@@ -208,7 +209,7 @@ export default function Servicios() {
         <div className="container">
           <p className="servicios-eyebrow">HABLEMOS</p>
           <h2>¿Tienes un proyecto en mente?</h2>
-          <Link to="/contacto" className="servicios-brand-cta">HABLAR CON NOSOTROS <span aria-hidden="true">→</span></Link>
+          <Link to="/contacto" className="servicios-brand-cta">HABLAR CON NOSOTROS <ArrowIcon /></Link>
         </div>
       </section>
 

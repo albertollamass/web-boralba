@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCategories } from '../../application/catalog/CategoriesContext'
 import { useQuote } from '../../application/quote/QuoteContext'
+import ArrowIcon from './ArrowIcon'
 
 const NAV_ITEMS = [
   { label: 'Productos', to: '/productos', submenuFromCatalog: true },
@@ -209,7 +210,7 @@ export default function HomeHeader({ home = false, menuOpen, onMenuToggle, onNav
                         ))}
                       </div>
                       <Link to="/productos" className="bh-megamenu-all" onClick={() => setProductsOpen(false)}>
-                        Ver todos los productos <span aria-hidden="true">↗</span>
+                        Ver todos los productos <ArrowIcon direction="up-right" />
                       </Link>
                     </div>
                   </div>
@@ -229,7 +230,7 @@ export default function HomeHeader({ home = false, menuOpen, onMenuToggle, onNav
             </Link>
             <a href="tel:+34918707113" className="bh-phone" onClick={() => analytics?.track('click_phone', { location: 'header' })}>(34) 91 870 71 13</a>
             <Link to="/contacto" className="bh-cta" onClick={onNavigate}>
-              Pide presupuesto <span className="bh-cta-arrow">→</span>
+              Pide presupuesto <span className="bh-cta-arrow"><ArrowIcon /></span>
             </Link>
           </div>
 
@@ -276,7 +277,7 @@ export default function HomeHeader({ home = false, menuOpen, onMenuToggle, onNav
                 <div className={`bh-mobile-sub${productsOpen ? ' is-open' : ''}`}>
                   <div className="bh-mobile-sub-inner">
                     <Link to="/productos" className="bh-mobile-sub-link bh-mobile-all-products" onClick={onNavigate}>
-                      Ver todos los productos <span aria-hidden="true">↗</span>
+                      Ver todos los productos <ArrowIcon direction="up-right" />
                     </Link>
                     {item.submenu.map((category) => (
                       <MobileCategory key={category.slug} node={category} onNavigate={onNavigate} />
@@ -298,7 +299,7 @@ export default function HomeHeader({ home = false, menuOpen, onMenuToggle, onNav
             Llamar: (34) 91 870 71 13
           </a>
           <Link to="/contacto" className="bh-mobile-cta" onClick={onNavigate}>
-            Pide presupuesto →
+            Pide presupuesto <ArrowIcon />
           </Link>
         </nav>
       </div>

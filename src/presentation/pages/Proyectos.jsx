@@ -4,6 +4,7 @@ import Reveal from '../components/Reveal'
 import Seo from '../components/Seo'
 import { PROJECT_CATEGORIES, PROJECTS } from '../../domain/showcase/proyectos'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import ArrowIcon from '../components/ArrowIcon'
 
 const DEFAULT_PROJECT_CATEGORY = 'salud-y-bienestar'
 
@@ -87,7 +88,7 @@ export default function Proyectos() {
                         </p>
                       )}
                       <span className="proy-item-cta">
-                        Ver proyecto <span aria-hidden="true">→</span>
+                        Ver proyecto <ArrowIcon />
                       </span>
                     </div>
                   </Link>

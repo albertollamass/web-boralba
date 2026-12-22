@@ -14354,10 +14354,31 @@ textarea {
 .product-page .accessory-item p { margin: 0 0 6px !important; color: #666; font-size: .84rem !important; line-height: 1.4; }
 .product-page .accessory-item .accessory-separate { display: none !important; }
 .product-page .accessory-item a { display: inline-block; margin-top: 9px; color: #dd3531; font-size: 0 !important; font-weight: 600; }
-.product-page .accessory-item a::after { content: 'Ver accesorio →'; font-size: .84rem; }
+.product-page .accessory-item a::after { content: 'Ver accesorio'; font-size: .84rem; }
+.product-page .accessory-item a::before {
+  content: '';
+  display: inline-block;
+  font-size: .84rem;
+  width: .9em;
+  height: .9em;
+  margin-right: .3em;
+  vertical-align: -.1em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 @media (max-width: 700px) {
   .product-page .included-grid, .product-page .accessories-list { grid-template-columns: 1fr !important; }
   .product-page .accessory-item, .product-page .accessory-item:first-child, .product-page .accessory-item:last-child { padding: 20px !important; }
+}
+
+.arrow-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: 0 0 1em;
+  vertical-align: -.14em;
+  overflow: visible;
 }
 
 /* Final compact flow */

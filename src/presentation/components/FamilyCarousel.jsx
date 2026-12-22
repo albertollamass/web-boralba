@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import ArrowIcon from './ArrowIcon'
 
 const SPEED = 22
 
@@ -113,7 +114,7 @@ export default function FamilyCarousel({ families, getCatImage }) {
           moveTrack(offset.current + (event.key === 'ArrowRight' ? step : -step))
         }
       }}>
-      <button className="home-carousel-control home-carousel-control--prev" type="button" aria-label="Categoría anterior" onClick={() => moveByCard(-1)}>←</button>
+      <button className="home-carousel-control home-carousel-control--prev" type="button" aria-label="Categoría anterior" onClick={() => moveByCard(-1)}><ArrowIcon direction="left" /></button>
       <div ref={trackRef} className="home-products-grid">
         {[...families, ...families, ...families].map((family, index) => (
           <article className="home-family-card" key={`${family.slug}-${index}`}>
@@ -132,7 +133,7 @@ export default function FamilyCarousel({ families, getCatImage }) {
           </article>
         ))}
       </div>
-      <button className="home-carousel-control home-carousel-control--next" type="button" aria-label="Categoría siguiente" onClick={() => moveByCard(1)}>→</button>
+      <button className="home-carousel-control home-carousel-control--next" type="button" aria-label="Categoría siguiente" onClick={() => moveByCard(1)}><ArrowIcon /></button>
     </div>
   )
 }

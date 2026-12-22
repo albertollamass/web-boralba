@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCategories } from '../../application/catalog/CategoriesContext'
+import ArrowIcon from './ArrowIcon'
 
 function buildTree(getChildren, slug) {
   return getChildren(slug).map((cat) => ({
@@ -44,7 +45,7 @@ function FlyoutItem({ node, open, onEnter, onLeave }) {
     >
       <Link to={`/categoria/${node.slug}`}>
         <span>{node.name}</span>
-        {node.children.length > 0 && <span className="chevron">‹</span>}
+        {node.children.length > 0 && <span className="chevron"><ArrowIcon direction="left" /></span>}
       </Link>
       {open && node.children.length > 0 && (
         <div className="flyout" style={{ position: 'fixed', ...pos, width: FLYOUT_W }}>

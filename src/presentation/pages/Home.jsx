@@ -8,6 +8,7 @@ import { useCategories } from '../../application/catalog/CategoriesContext'
 import { ROOT } from '../../domain/catalog/categoryTree'
 import { PROJECTS } from '../../domain/showcase/proyectos'
 import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import ArrowIcon from '../components/ArrowIcon'
 
 const heroFeatures = [
   'Calidad profesional',
@@ -147,7 +148,7 @@ export default function Home({ analytics }) {
           </Reveal>
           <Reveal delay={120} className="home-hero-buttons-reveal">
             <div className="home-hero-actions">
-              <Link to="/productos" className="home-btn home-btn--red">Explorar productos <span>↗</span></Link>
+              <Link to="/productos" className="home-btn home-btn--red">Explorar productos <ArrowIcon direction="up-right" /></Link>
             </div>
           </Reveal>
         </div>
@@ -171,7 +172,7 @@ export default function Home({ analytics }) {
                 <p className="home-products-description">Componentes y soluciones LED para profesionales.</p>
               </Reveal>
               <Reveal delay={100}>
-              <Link to="/productos" className="home-sec-link">Ver todos los productos <span>↗</span></Link>
+              <Link to="/productos" className="home-sec-link">Ver todos los productos <ArrowIcon direction="up-right" /></Link>
               </Reveal>
             </div>
             <Reveal delay={150}>
@@ -192,13 +193,13 @@ export default function Home({ analytics }) {
             <Link to="/servicios" className="home-tridonic-statement">
               <span>Precisamente,</span>
               <em>luz.</em>
-              <span className="home-tridonic-arrow" aria-hidden="true">↗</span>
+              <span className="home-tridonic-arrow" aria-hidden="true"><ArrowIcon direction="up-right" /></span>
             </Link>
             <div className="home-tridonic-brand">
               <img src="images/logo-tridonic.png" alt="TRIDONIC" loading="lazy" width="430" height="144" />
               <h2>Somos partner tecnológico de Tridonic</h2>
               <p>Alimentación, regulación y control.</p>
-              <Link to="/servicios">Conocer la colaboración <span aria-hidden="true">↗</span></Link>
+              <Link to="/servicios">Conocer la colaboración <ArrowIcon direction="up-right" /></Link>
             </div>
           </div>
         </div>
@@ -211,7 +212,7 @@ export default function Home({ analytics }) {
             <Reveal delay={0}>
               <h2>Proyectos e inspiración</h2>
               <p className="home-sec-sub">Aplicaciones reales de nuestras soluciones de iluminación en arquitectura, interiorismo y espacios públicos.</p>
-              <Link to="/proyectos" className="home-projects-more-link">Ver todos los proyectos <span>→</span></Link>
+              <Link to="/proyectos" className="home-projects-more-link">Ver todos los proyectos <span><ArrowIcon /></span></Link>
             </Reveal>
           </div>
           <Reveal delay={80} className="home-projects home-projects--carousel">
@@ -239,14 +240,14 @@ export default function Home({ analytics }) {
                       />
                     </Link>
                     <Link className="home-project-caption" to={projectPath}>
-                      {project.name} <span aria-hidden="true">→</span>
+                      {project.name} <ArrowIcon />
                     </Link>
                     <div className="home-project-carousel-controls" aria-label="Navegación de proyectos">
                       <span className="home-project-count" aria-live="off">
                         {String(projectIndex + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}
                       </span>
-                      <button type="button" aria-label="Proyecto anterior" onClick={() => changeProject(-1)}>←</button>
-                      <button type="button" aria-label="Proyecto siguiente" onClick={() => changeProject(1)}>→</button>
+                      <button type="button" aria-label="Proyecto anterior" onClick={() => changeProject(-1)}><ArrowIcon direction="left" /></button>
+                      <button type="button" aria-label="Proyecto siguiente" onClick={() => changeProject(1)}><ArrowIcon /></button>
                     </div>
                   </div>
                 </div>
@@ -302,7 +303,7 @@ export default function Home({ analytics }) {
                                 <ul>
                                   {service.details.map((detail) => <li key={detail}>{detail}</li>)}
                                 </ul>
-                                <Link to="/servicios" className="home-services-panel-link">Ver servicio <span aria-hidden="true">↗</span></Link>
+                                <Link to="/servicios" className="home-services-panel-link">Ver servicio <ArrowIcon direction="up-right" /></Link>
                               </div>
                             </div>
                           </div>
@@ -320,7 +321,7 @@ export default function Home({ analytics }) {
                   </div>
                   <h3 className="home-halopack-heading">Diseña tu propia luminaria.</h3>
                   <div className="home-halopack-card-copy">
-                    <Link to="/disena-tu-luminaria">Configurar HALOPACK <span aria-hidden="true">↗</span></Link>
+                    <Link to="/disena-tu-luminaria">Configurar HALOPACK <ArrowIcon direction="up-right" /></Link>
                   </div>
                 </div>
               </div>
@@ -338,7 +339,7 @@ export default function Home({ analytics }) {
                 <h2 className="home-resources-title">Catálogo general</h2>
                 <p className="home-resources-sub">Consulta nuestras gamas y especificaciones técnicas.</p>
               </div>
-              <Link to="/productos" className="home-resources-link">Consultar catálogo <span aria-hidden="true">↗</span></Link>
+              <Link to="/productos" className="home-resources-link">Consultar catálogo <ArrowIcon direction="up-right" /></Link>
             </Reveal>
           </div>
         </div>
@@ -355,8 +356,8 @@ export default function Home({ analytics }) {
               <p>Más de 30 años en iluminación profesional.</p>
             </div>
             <div className="home-cta-contact">
-              <h3>Hablemos de tu próximo proyecto <span aria-hidden="true">↗</span></h3>
-              <Link to="/contacto">Cuéntanos tu proyecto <span aria-hidden="true">↗</span></Link>
+              <h3>Hablemos de tu próximo proyecto <ArrowIcon direction="up-right" /></h3>
+              <Link to="/contacto">Cuéntanos tu proyecto <ArrowIcon direction="up-right" /></Link>
               <a href="tel:+34918707113" onClick={() => analytics?.track('click_phone', { location: 'home' })}>(34) 91 870 71 13</a>
             </div>
           </div>
