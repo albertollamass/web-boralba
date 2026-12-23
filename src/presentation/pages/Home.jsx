@@ -314,7 +314,7 @@ export default function Home({ analytics }) {
                 </div>
               </div>
               <div className="home-halopack-card">
-                <img className="home-halopack-photo" src="images/foto-halopack.png" alt="Solución arquitectónica de iluminación HALOPACK" loading="lazy" width="1000" height="700" />
+                <img className="home-halopack-photo" src="images/foto-halopack-disena.jpg" alt="Luminaria a medida diseñada con HALOPACK" loading="lazy" width="2304" height="1728" />
                 <div className="home-halopack-editorial-copy">
                   <div className="home-halopack-card-brand">
                     <img src="images/logo-halopack.png" alt="HALOPACK" loading="lazy" width="300" height="100" />
