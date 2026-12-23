@@ -2512,3 +2512,48 @@
     font-size: clamp(34px, 9.5vw, 40px);
   }
 }
+
+/* Panorámica de HALOPACK: sin recortes ni marcas de caja, ancho equilibrado. */
+.public-site .site-main.home-main .home-section--services > .container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+}
+.public-site .site-main.home-main .home-halopack-card,
+.public-site .site-main.home-main .home-halopack-card > .home-halopack-photo {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.public-site .site-main.home-main .home-halopack-card > .home-halopack-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center;
+  transition: none;
+}
+.public-site .site-main.home-main .home-halopack-card-copy > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--home-red, #a62722);
+  border-radius: 0;
+  padding: 10px 18px;
+  color: var(--home-red, #a62722);
+  font-family: Inter, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: background-color .2s ease, color .2s ease;
+}
+.public-site .site-main.home-main .home-halopack-card-copy > a:hover {
+  background-color: var(--home-red, #a62722);
+  color: var(--home-paper, #f3f0e9);
+  opacity: 1;
+  text-decoration: none;
+}
