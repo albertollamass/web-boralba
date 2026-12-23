@@ -320,6 +320,7 @@ export default function Home({ analytics }) {
                     <img src="images/logo-halopack.png" alt="HALOPACK" loading="lazy" width="300" height="100" />
                   </div>
                   <h3 className="home-halopack-heading">Diseña tu propia luminaria.</h3>
+                  <p className="home-halopack-sub">Elige acabados, óptica y potencia a medida.</p>
                   <div className="home-halopack-card-copy">
                     <Link to="/disena-tu-luminaria">Configurar HALOPACK <ArrowIcon direction="up-right" /></Link>
                   </div>

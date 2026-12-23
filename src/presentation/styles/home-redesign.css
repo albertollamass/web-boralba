@@ -2513,18 +2513,23 @@
   }
 }
 
-/* Panorámica de HALOPACK: sin recortes ni marcas de caja, ancho equilibrado. */
+/* Servicios + HALOPACK: ancho equilibrado, separación sutil y foto integrada. */
 .public-site .site-main.home-main .home-section--services > .container {
   width: 100%;
   max-width: 1200px;
   margin-inline: auto;
 }
-.public-site .site-main.home-main .home-halopack-card,
-.public-site .site-main.home-main .home-halopack-card > .home-halopack-photo {
+.public-site .site-main.home-main .home-services-column .home-services-heading {
+  align-self: flex-start;
+}
+.public-site .site-main.home-main .home-halopack-card {
+  margin-top: 0;
   border: 0;
+  border-top: 1px solid var(--home-rule, #d8d3cb);
   border-radius: 0;
   box-shadow: none;
   background: transparent;
+  padding-block: clamp(64px, 6vw, 80px);
 }
 .public-site .site-main.home-main .home-halopack-card > .home-halopack-photo {
   display: block;
@@ -2532,9 +2537,25 @@
   height: auto;
   min-height: 0;
   aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
   object-fit: contain;
   object-position: center;
+  mix-blend-mode: multiply;
   transition: none;
+}
+.public-site .site-main.home-main .home-halopack-heading {
+  margin-bottom: 10px;
+}
+.public-site .site-main.home-main .home-halopack-sub {
+  margin: 0 0 22px;
+  color: var(--home-muted, #66625d);
+  font-family: Inter, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
 }
 .public-site .site-main.home-main .home-halopack-card-copy > a {
   display: inline-flex;
