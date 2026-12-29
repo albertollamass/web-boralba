@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useSiteSettings } from '../../application/catalog/SiteSettingsContext'
 import Seo from '../components/Seo'
-import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
 import ArrowIcon from '../components/ArrowIcon'
+import { canonicalFor, breadcrumbJsonLd } from '../../domain/site/site'
+import '../styles/contacto-redesign.css'
 
 const ENDPOINT = 'https://api.web3forms.com/submit'
 const ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || ''
@@ -18,12 +19,6 @@ const icons = {
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect width="20" height="16" x="2" y="4" rx="2" />
       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-    </svg>
-  ),
-  pin: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-      <circle cx="12" cy="10" r="3" />
     </svg>
   ),
   clock: (
@@ -146,11 +141,6 @@ export default function Contacto({ analytics }) {
     }
   }
 
-  const scrollToForm = (e) => {
-    e.preventDefault()
-    document.getElementById('contacto-form')?.scrollIntoView({ behavior: 'smooth' })
-  }
-
   return (
     <div className="contacto-page">
       <Seo
@@ -163,82 +153,58 @@ export default function Contacto({ analytics }) {
         ])}
       />
 
-      {/* 1 · Hero: imagen de fondo a sangre completa, texto superpuesto */}
-      <section
-        className="contacto-hero"
-        style={{
-          backgroundImage:
-            'linear-gradient(90deg, rgba(26,26,30,.82) 0%, rgba(26,26,30,.62) 30%, rgba(26,26,30,.34) 56%, rgba(26,26,30,.12) 78%, rgba(26,26,30,0) 100%), url("images/contacto-hero.webp")',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center 56%',
-        }}
-      >
-        <div className="container contacto-hero-grid">
-          <div className="contacto-hero-copy">
-            <p className="eyebrow">Contacto</p>
-            <h1>¿Tienes un proyecto de iluminación?</h1>
-            <p className="contacto-hero-text">
-              Te ayudamos a hacerlo realidad: asesoramiento técnico especializado, respuesta en
-              menos de 24h y sin compromiso.
-            </p>
-            <a href="#contacto-form" onClick={scrollToForm} className="btn btn-primary">
-              Cuéntanos tu proyecto
-              <span className="btn-arrow"><ArrowIcon /></span>
-            </a>
-          </div>
+      {/* 1 · Cabecera editorial */}
+      <section className="contacto-intro">
+        <div className="container">
+          <h1>Hablemos de tu próximo proyecto</h1>
+          <p className="contacto-intro-sub">
+            Nuestro equipo te ayudará a encontrar la solución de iluminación más adecuada
+          </p>
         </div>
       </section>
 
-      {/* 2 · Cuéntanos tu proyecto: contenido y formulario */}
+      {/* 2 · Información de contacto y formulario */}
       <section className="contacto-contacto">
         <div className="container">
           <div className="contacto-info-grid">
             <aside className="contacto-info">
-              <div className="contacto-section-head">
-                <h2 className="contacto-section-title">Cuéntanos tu proyecto</h2>
-                <p className="contacto-section-sub">
-                  Cuéntanos qué necesitas y te ayudaremos a encontrar la solución más adecuada.
-                </p>
-              </div>
+              <h2 className="contacto-section-title">Contacta con nosotros</h2>
               <div className="contacto-info-item">
                 <span className="contacto-info-icon">{icons.phone}</span>
                 <div>
-                  <h4>Llámanos</h4>
-                  <p>
-                     <a href={phoneHref} onClick={() => analytics?.track('click_phone', { location: 'contact_page' })}>{settings.phone}</a>
+                  <p className="contacto-info-label">Teléfono</p>
+                  <p className="contacto-info-value">
+                    <a href={phoneHref} onClick={() => analytics?.track('click_phone', { location: 'contact_page' })}>{settings.phone}</a>
                   </p>
                 </div>
               </div>
               <div className="contacto-info-item">
                 <span className="contacto-info-icon">{icons.mail}</span>
                 <div>
-                  <h4>Email</h4>
-                  <p>
-                     <a href={`mailto:${settings.email}`} onClick={() => analytics?.track('click_email', { location: 'contact_page' })}>{settings.email}</a>
-                  </p>
-                </div>
-              </div>
-              <div className="contacto-info-item">
-                <span className="contacto-info-icon">{icons.pin}</span>
-                <div>
-                  <h4>Dirección</h4>
-                  <p>
-                    Calle Destreza, 3. Nave D10
-                    <br />
-                    Polígono Los Olivos, 28906 Getafe
+                  <p className="contacto-info-label">Correo electrónico</p>
+                  <p className="contacto-info-value">
+                    <a href={`mailto:${settings.email}`} onClick={() => analytics?.track('click_email', { location: 'contact_page' })}>{settings.email}</a>
                   </p>
                 </div>
               </div>
               <div className="contacto-info-item">
                 <span className="contacto-info-icon">{icons.clock}</span>
                 <div>
-                  <h4>Horario</h4>
-                  <p>{settings.hours}</p>
+                  <p className="contacto-info-label">Horario de atención</p>
+                  <p className="contacto-info-value">{settings.hours}</p>
                 </div>
               </div>
+              <figure className="contacto-info-media">
+                <img
+                  src="images/contacto-hero.webp"
+                  alt="Iluminación arquitectónica de Boralba Lighting"
+                  loading="lazy"
+                />
+              </figure>
             </aside>
 
             <div className="contacto-main" id="contacto-form">
+              <h2 className="contacto-section-title">Cuéntanos qué necesitas</h2>
               {sent ? (
                 <div className="form" role="status" aria-live="polite">
                   <div className="form-success" tabIndex="-1">
@@ -327,31 +293,39 @@ export default function Contacto({ analytics }) {
         </div>
       </section>
 
-      {/* 3 · Ubicación: sección independiente */}
+      {/* 3 · Ubicación */}
       <section className="contacto-ubicacion">
         <div className="container">
-          <div className="contacto-ubicacion-head">
-            <div>
-              <h2>Nuestra ubicación</h2>
-              <p>Calle Destreza, 3. Nave D10 · Polígono Los Olivos, 28906 Getafe</p>
+          <div className="contacto-ubicacion-grid">
+            <div className="contacto-ubicacion-copy">
+              <h2>Visítanos en Getafe</h2>
+              <p className="contacto-ubicacion-address">
+                Calle Destreza, 3. Nave D10
+                <br />
+                Polígono Los Olivos, 28906 Getafe
+              </p>
+              <p className="contacto-ubicacion-label">Horario de almacén</p>
+              <p className="contacto-ubicacion-hours">{settings.hours}</p>
+              <a
+                href="https://maps.app.goo.gl/JMsuqrwod9QZHpHs7"
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary contacto-maps-btn"
+              >
+                Cómo llegar
+                <span className="btn-arrow"><ArrowIcon /></span>
+              </a>
             </div>
-            <a
-              href="https://maps.app.goo.gl/JMsuqrwod9QZHpHs7"
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-primary"
-            >
-              VER EN GOOGLE MAPS
-              <span className="btn-arrow"><ArrowIcon /></span>
-            </a>
+            <figure className="contacto-ubicacion-media">
+              <img
+                src="images/almacen.png"
+                alt="Instalaciones de Boralba Lighting en el Polígono Los Olivos, Getafe"
+                loading="lazy"
+                width="1828"
+                height="860"
+              />
+            </figure>
           </div>
-          <figure className="contacto-ubicacion-media">
-            <img
-              src="images/almacen.png"
-              alt="Instalaciones de Boralba Lighting en el Polígono Los Olivos, Getafe"
-              loading="lazy"
-            />
-          </figure>
         </div>
       </section>
     </div>

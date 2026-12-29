@@ -1,0 +1,416 @@
+/* Rediseño visual exclusivo de la página de Contacto: composición editorial
+   sobre la paleta y la tipografía ya vigentes en las páginas internas. */
+
+.public-site .site-main.internal-page-container .contacto-page {
+  position: relative;
+  overflow-x: clip;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+/* 1 · Cabecera: jerarquía sobria, sin fotografía a sangre. */
+.public-site .site-main.internal-page-container .contacto-page .contacto-intro {
+  padding: clamp(44px, 4.5vw, 72px) 0 0;
+  background: transparent;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-intro h1 {
+  margin: 0;
+  color: var(--color-heading);
+  font-family: 'Instrument Sans', Inter, sans-serif;
+  font-size: clamp(1.9rem, 3vw, 2.75rem);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-intro-sub {
+  max-width: 56ch;
+  margin: 14px 0 0;
+  color: var(--color-text-muted);
+  font-family: Inter, sans-serif;
+  font-size: clamp(.95rem, 1.1vw, 1.05rem);
+  line-height: 1.6;
+}
+
+/* 2 · Información (40 %) y formulario (60 %) comparten retícula con la ubicación. */
+.public-site .site-main.internal-page-container .contacto-page .contacto-contacto {
+  margin-top: 0;
+  padding: clamp(40px, 4.5vw, 64px) 0 0;
+  background: transparent;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-grid,
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-section-title,
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion h2 {
+  margin: 0 0 clamp(22px, 2.4vw, 30px);
+  color: var(--color-heading);
+  font-family: 'Instrument Sans', Inter, sans-serif;
+  font-size: clamp(1.4rem, 1.9vw, 1.75rem);
+  font-weight: 400;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+
+/* Columna izquierda: datos de contacto y fotografía de iluminación. */
+.public-site .site-main.internal-page-container .contacto-page .contacto-info {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0 0 20px;
+  padding: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-icon {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  margin-top: 3px;
+  color: var(--color-primary);
+  line-height: 1;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-label {
+  margin: 0 0 3px;
+  color: var(--color-text-muted);
+  font-family: Inter, sans-serif;
+  font-size: .78rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-value {
+  margin: 0;
+  color: var(--color-text);
+  font-family: Inter, sans-serif;
+  font-size: .96rem;
+  line-height: 1.5;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-value a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-value a:hover {
+  color: var(--color-primary);
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-media {
+  margin: clamp(22px, 2.5vw, 32px) 0 0;
+  min-width: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-info-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 2px;
+}
+
+/* Columna derecha: formulario con bordes finos y etiquetas legibles. */
+.public-site .site-main.internal-page-container .contacto-page .contacto-main {
+  min-width: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .form {
+  display: grid;
+  gap: 18px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-honeypot {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 18px;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-form-grid > div {
+  min-width: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-form-grid .span-2 {
+  grid-column: 1 / -1;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .contacto-honeypot input {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  visibility: hidden;
+}
+.public-site .site-main.internal-page-container .contacto-page .form label {
+  display: block;
+  margin: 0 0 7px;
+  color: var(--color-text);
+  font-family: Inter, sans-serif;
+  font-size: .85rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: none;
+}
+.public-site .site-main.internal-page-container .contacto-page .form input,
+.public-site .site-main.internal-page-container .contacto-page .form textarea,
+.public-site .site-main.internal-page-container .contacto-page .form select {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 14px;
+  border: 1px solid var(--boralba-line);
+  border-radius: 2px;
+  background-color: transparent;
+  color: var(--color-text);
+  font-family: Inter, sans-serif;
+  font-size: .95rem;
+  line-height: 1.45;
+  box-shadow: none;
+  transition: border-color 160ms ease;
+}
+.public-site .site-main.internal-page-container .contacto-page .form input::placeholder,
+.public-site .site-main.internal-page-container .contacto-page .form textarea::placeholder {
+  color: var(--color-text-muted);
+}
+.public-site .site-main.internal-page-container .contacto-page .form input:focus,
+.public-site .site-main.internal-page-container .contacto-page .form textarea:focus,
+.public-site .site-main.internal-page-container .contacto-page .form select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: none;
+}
+.public-site .site-main.internal-page-container .contacto-page .form input:focus-visible,
+.public-site .site-main.internal-page-container .contacto-page .form textarea:focus-visible,
+.public-site .site-main.internal-page-container .contacto-page .form select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.public-site .site-main.internal-page-container .contacto-page .form [aria-invalid='true'] {
+  border-color: var(--color-primary);
+}
+.public-site .site-main.internal-page-container .contacto-page .form textarea {
+  min-height: 160px;
+  resize: vertical;
+}
+.public-site .site-main.internal-page-container .contacto-page .form-field-error {
+  margin: 6px 0 0;
+  color: var(--color-primary);
+  font-family: Inter, sans-serif;
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: Inter, sans-serif;
+  font-size: .85rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.55;
+  text-transform: none;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  flex: 0 0 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 1px solid var(--boralba-line);
+  border-radius: 2px;
+  background-color: transparent;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .check a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .check a:hover {
+  color: var(--color-primary-dark);
+}
+.public-site .site-main.internal-page-container .contacto-page .form .captcha-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .captcha-label {
+  margin: 0;
+  color: var(--color-text);
+  font-family: Inter, sans-serif;
+  font-size: .95rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .captcha-input {
+  width: 96px;
+  text-align: center;
+}
+.public-site .site-main.internal-page-container .contacto-page .disena-alert {
+  margin: 0;
+  color: var(--color-primary);
+  font-family: Inter, sans-serif;
+  font-size: .86rem;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .btn-primary,
+.public-site .site-main.internal-page-container .contacto-page .contacto-maps-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  justify-self: start;
+  min-height: 46px;
+  margin: 2px 0 0;
+  padding: 11px 24px;
+  border: 1px solid var(--color-primary);
+  border-radius: 2px;
+  background-color: var(--color-primary);
+  color: #fff;
+  font-family: Inter, sans-serif;
+  font-size: .88rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+  box-shadow: none;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.public-site .site-main.internal-page-container .contacto-page .form .btn-primary:hover,
+.public-site .site-main.internal-page-container .contacto-page .contacto-maps-btn:hover {
+  border-color: var(--color-primary-dark);
+  background-color: var(--color-primary-dark);
+  transform: none;
+}
+.public-site .site-main.internal-page-container .contacto-page .form-success {
+  color: var(--color-text);
+  font-family: Inter, sans-serif;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+/* 3 · Ubicación: texto a la izquierda, almacén sin recortes a la derecha. */
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion {
+  margin-top: clamp(52px, 5.5vw, 80px);
+  padding: 0 0 clamp(56px, 6vw, 88px);
+  background: transparent;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-grid {
+  align-items: center;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion h2 {
+  margin-bottom: 18px;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-address {
+  margin: 0 0 20px;
+  color: var(--color-text);
+  font-family: Inter, sans-serif;
+  font-size: .96rem;
+  line-height: 1.6;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-label {
+  margin: 0 0 3px;
+  color: var(--color-text-muted);
+  font-family: Inter, sans-serif;
+  font-size: .78rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-hours {
+  margin: 0 0 26px;
+  color: var(--color-text);
+  font-family: Inter, sans-serif;
+  font-size: .96rem;
+  line-height: 1.5;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-media {
+  margin: 0;
+  min-width: 0;
+}
+.public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+/* Tablet: una sola columna por apartado, fotografías equilibradas. */
+@media (max-width: 900px) {
+  .public-site .site-main.internal-page-container .contacto-page .contacto-info-grid,
+  .public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 36px;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .contacto-info-media img {
+    aspect-ratio: 16 / 10;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .contacto-ubicacion-grid {
+    align-items: start;
+  }
+}
+
+/* Móvil: campos a ancho completo y botones cómodos. */
+@media (max-width: 700px) {
+  .public-site .site-main.internal-page-container .contacto-page .contacto-intro {
+    padding-top: 36px;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .contacto-contacto {
+    padding-top: 36px;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .contacto-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 16px;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .form input,
+  .public-site .site-main.internal-page-container .contacto-page .form textarea,
+  .public-site .site-main.internal-page-container .contacto-page .form select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .form textarea {
+    min-height: 150px;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .form .btn-primary,
+  .public-site .site-main.internal-page-container .contacto-page .contacto-maps-btn {
+    width: 100%;
+  }
+  .public-site .site-main.internal-page-container .contacto-page .contacto-info-media img {
+    aspect-ratio: 3 / 2;
+  }
+}
